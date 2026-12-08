@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 356" width="760" height="356" role="img" aria-label="図 4 ランクごとの向きの一致と、ゲートの効き" font-family="'Hiragino Sans','Noto Sans CJK JP','Noto Sans JP','Yu Gothic','Meiryo','IPAPGothic',system-ui,sans-serif">
+<title>図 4 ランクごとの向きの一致と、ゲートの効き</title><rect width="760" height="356" rx="8" fill="#ffffff"/>
+<text x="24.0" y="30.0" font-size="15" fill="#191919" text-anchor="start" font-weight="600">図 4　重みに書く前の見込み(5.6 節。手本に使わなかった質問)</text>
+<text x="24.0" y="64.0" font-size="13" fill="#191919" text-anchor="start" font-weight="600">向きの一致(書くベクトルと、教える値の cos)</text>
+<line x1="64.0" y1="270.0" x2="400.0" y2="270.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="58.0" y="274.0" font-size="11" fill="#666666" text-anchor="end" font-weight="400">0</text>
+<line x1="64.0" y1="185.0" x2="400.0" y2="185.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="58.0" y="189.0" font-size="11" fill="#666666" text-anchor="end" font-weight="400">0.5</text>
+<line x1="64.0" y1="100.0" x2="400.0" y2="100.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="58.0" y="104.0" font-size="11" fill="#666666" text-anchor="end" font-weight="400">1</text>
+<path d="M94.0,270.0 v-109.9 a4,4 0 0 1 4,-4 h14.0 a4,4 0 0 1 4,4 v109.9 z" fill="#008a17"/>
+<text x="105.0" y="149.1" font-size="12" fill="#191919" text-anchor="middle" font-weight="600">0.67</text>
+<text x="105.0" y="288.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">32</text>
+<path d="M174.0,270.0 v-137.1 a4,4 0 0 1 4,-4 h14.0 a4,4 0 0 1 4,4 v137.1 z" fill="#008a17"/>
+<text x="185.0" y="121.9" font-size="12" fill="#191919" text-anchor="middle" font-weight="600">0.83</text>
+<text x="185.0" y="288.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">128</text>
+<path d="M254.0,270.0 v-143.9 a4,4 0 0 1 4,-4 h14.0 a4,4 0 0 1 4,4 v143.9 z" fill="#008a17"/>
+<text x="265.0" y="115.1" font-size="12" fill="#191919" text-anchor="middle" font-weight="600">0.87</text>
+<text x="265.0" y="288.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">256</text>
+<path d="M334.0,270.0 v-149.0 a4,4 0 0 1 4,-4 h14.0 a4,4 0 0 1 4,4 v149.0 z" fill="#008a17"/>
+<text x="345.0" y="110.0" font-size="12" fill="#191919" text-anchor="middle" font-weight="600">0.90</text>
+<text x="345.0" y="288.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">切らない</text>
+<line x1="64.0" y1="270.0" x2="400.0" y2="270.0" stroke="#666666" stroke-width="1"/>
+<text x="225.0" y="310.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">ランク(成分の本数)</text>
+<text x="460.0" y="64.0" font-size="13" fill="#191919" text-anchor="start" font-weight="600">関係ない質問の位置に残る大きさ</text>
+<text x="460.0" y="82.0" font-size="11.5" fill="#666666" text-anchor="start" font-weight="400">(足すベクトルを 1 として)</text>
+<line x1="494.0" y1="270.0" x2="720.0" y2="270.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="488.0" y="274.0" font-size="11" fill="#666666" text-anchor="end" font-weight="400">0</text>
+<line x1="494.0" y1="202.0" x2="720.0" y2="202.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="488.0" y="206.0" font-size="11" fill="#666666" text-anchor="end" font-weight="400">0.2</text>
+<line x1="494.0" y1="134.0" x2="720.0" y2="134.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="488.0" y="138.0" font-size="11" fill="#666666" text-anchor="end" font-weight="400">0.4</text>
+<path d="M540.0,270.0 v-121.8 a4,4 0 0 1 4,-4 h14.0 a4,4 0 0 1 4,4 v121.8 z" fill="#9c9c9c"/>
+<text x="551.0" y="137.2" font-size="12" fill="#191919" text-anchor="middle" font-weight="600">0.37</text>
+<text x="551.0" y="288.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">ゲートなし</text>
+<path d="M640.0,270.0 v-0.0 a1.5,1.5 0 0 1 1.5,-1.5 h19.0 a1.5,1.5 0 0 1 1.5,1.5 v0.0 z" fill="#008a17"/>
+<text x="651.0" y="262.0" font-size="12" fill="#191919" text-anchor="middle" font-weight="600">0.003</text>
+<text x="651.0" y="288.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">ゲートあり</text>
+<line x1="494.0" y1="270.0" x2="720.0" y2="270.0" stroke="#666666" stroke-width="1"/>
+<text x="24.0" y="342.0" font-size="11" fill="#666666" text-anchor="start" font-weight="400">LoRA として書いたあとの実測は、ランク 256 で、向きの一致 0.87、大きさの倍率 1.03。</text>
+</svg>
