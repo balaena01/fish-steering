@@ -1,0 +1,2135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>FiSH: Adding components that act only in a chosen scene to a language model, without training</title>
+<meta name="description" content="FiSH replaces a few barely used MLP neurons with weights computed by formula, so that a language model changes its behavior only in a chosen scene, without training. This short paper places FiSH among prior work, summarizes three published experiments, and describes FiSH+.">
+<link rel="canonical" href="https://balaena01.github.io/fish-steering/paper/">
+<meta property="og:type" content="article">
+<meta property="og:title" content="FiSH: Adding components that act only in a chosen scene to a language model, without training">
+<meta property="og:description" content="FiSH replaces a few barely used MLP neurons with weights computed by formula, so that a language model changes its behavior only in a chosen scene, without training. This short paper places FiSH among prior work, summarizes three published experiments, and describes FiSH+.">
+<meta property="og:url" content="https://balaena01.github.io/fish-steering/paper/">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:creator" content="@balaena01">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@500;600;700&family=Spectral:ital,wght@0,400;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+JP:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif:ital@0;1&text=%CE%B1%CE%B2%CE%B3%CE%B4%CE%B5%CE%B6%CE%B7%CE%B8%CE%B9%CE%BA%CE%BB%CE%BC%CE%BD%CE%BE%CE%BF%CF%80%CF%81%CF%83%CF%84%CF%85%CF%86%CF%87%CF%88%CF%89%CE%93%CE%94%CE%98%CE%9B%CE%9E%CE%A0%CE%A3%CE%A6%CE%A8%CE%A9&display=swap">
+<style>/* Layout: one reading column. Figures run slightly wider, on the same left edge, like plates in a lab notebook.
+   Color: cool paper and ink. One blue for CHiPS. Everything else stays in neutral so the edited heads stand out. */
+:root {
+  --bg: #f4f6f8;
+  --fg: #131a21;
+  --muted: #55606c;
+  --rule: #d6dce2;
+  --cell: #dde3e8;
+  --cell-attn: #c6ced6;
+  --neutral: #8a95a1;
+  --panel: #e9edf1;
+  --bar: #b9c2cb;
+  --accent: #2a78d6;
+  --s2: #eb6834;
+  --s3: #1baf7a;
+  --display: "Instrument Sans", "Helvetica Neue", Arial, sans-serif;
+  --body: "Spectral", Georgia, "Times New Roman", serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #11161b; --fg: #e7ecf1; --muted: #a2adb8; --rule: #2c343c; --cell: #232b33; --cell-attn: #333d47; --neutral: #7c8792; --panel: #1a2128; --bar: #3f4a55;
+    --accent: #3987e5; --s2: #d95926; --s3: #199e70; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #11161b; --fg: #e7ecf1; --muted: #a2adb8; --rule: #2c343c; --cell: #232b33; --cell-attn: #333d47; --neutral: #7c8792; --panel: #1a2128; --bar: #3f4a55;
+  --accent: #3987e5; --s2: #d95926; --s3: #199e70; color-scheme: dark;
+}
+body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 18px; line-height: 1.6; margin: 0; }
+.page { max-width: 780px; margin: 0 auto; padding-left: max(20px, env(safe-area-inset-left, 0px)); padding-right: max(20px, env(safe-area-inset-right, 0px)); padding-block: 8px 96px; display: grid; gap: 0; }
+.langs { max-width: 780px; margin: 0 auto; padding-left: max(20px, env(safe-area-inset-left, 0px)); padding-right: max(20px, env(safe-area-inset-right, 0px)); padding-block: 18px 8px; display: flex; justify-content: flex-end; gap: 4px; }
+.langs button { font-family: "Instrument Sans", "Noto Sans JP", sans-serif; font-size: 14px; color: var(--muted); background: none; border: 1px solid var(--rule); border-radius: 6px; padding: 5px 12px; cursor: pointer; }
+.langs button[aria-pressed="true"] { color: var(--bg); background: var(--fg); border-color: var(--fg); }
+.langs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+[data-lang="ja"] { --display: "Noto Sans JP", "Hiragino Sans", "Yu Gothic UI", sans-serif; --body: "Noto Sans JP", "Hiragino Sans", "Yu Gothic UI", sans-serif; font-family: var(--body); font-size: 16.5px; line-height: 1.85; }
+[data-lang="ja"] h1 { font-size: clamp(28px, 4.6vw, 42px); line-height: 1.3; letter-spacing: 0; }
+[data-lang="ja"] h2 { letter-spacing: 0; }
+[data-lang="ja"] .lede { font-size: 19.5px; line-height: 1.7; }
+[data-lang="ja"] p, [data-lang="ja"] ul, [data-lang="ja"] ol, [data-lang="ja"] blockquote { max-width: 40em; }
+.page > * { min-width: 0; }
+p, ul, ol, blockquote { max-width: 66ch; }
+p { margin: 0 0 1em; }
+h1, h2, h3 { font-family: var(--display); line-height: 1.15; text-wrap: balance; }
+h1 { font-size: clamp(34px, 6vw, 52px); font-weight: 700; letter-spacing: -0.02em; margin: 0 0 18px; }
+h2 { font-size: 26px; font-weight: 600; margin: 56px 0 14px; letter-spacing: -0.01em; }
+h3 { font-size: 18px; font-weight: 600; margin: 30px 0 8px; }
+a { color: var(--accent); text-underline-offset: 2px; }
+a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+ul, ol { padding-left: 1.3em; margin: 0 0 1em; }
+li { margin-bottom: .45em; }
+code { font-family: var(--mono); font-size: .82em; }
+pre { font-family: var(--mono); font-size: 14px; line-height: 1.55; background: var(--panel); padding: 14px 16px; border-radius: 6px; overflow-x: auto; margin: 0 0 1.2em; }
+pre code { font-size: inherit; }
+blockquote { margin: 0 0 1.2em; padding-left: 16px; border-left: 2px solid var(--rule); color: var(--muted); }
+.lede { font-size: 22px; line-height: 1.45; max-width: 34em; margin-bottom: 26px; }
+.byline { font-family: var(--mono); font-size: 13px; color: var(--muted); margin-bottom: 30px; }
+.draft { font-family: var(--mono); font-size: 13px; color: var(--muted); border: 1px solid var(--rule); border-radius: 6px; padding: 8px 12px; max-width: none; margin-bottom: 26px; }
+.pending { font-family: var(--mono); font-size: 13.5px; line-height: 1.5; color: var(--muted); border: 1px dashed var(--rule); border-radius: 6px; padding: 10px 12px; }
+figure { margin: 22px 0 26px; }
+figcaption { font-family: var(--display); font-size: 14px; line-height: 1.45; color: var(--muted); margin-top: 8px; max-width: 62ch; }
+figcaption b { color: var(--fg); font-weight: 600; }
+.scroll { overflow-x: auto; margin: 0 0 1.2em; }
+.scroll svg { min-width: 600px; }
+svg { display: block; width: 100%; height: auto; }
+.map { max-width: 520px; }
+.map .scroll svg { min-width: 340px; }
+table { border-collapse: collapse; width: 100%; font-family: var(--display); font-size: 14px; line-height: 1.35; font-variant-numeric: tabular-nums; }
+th, td { padding: 8px 10px 8px 0; text-align: left; border-bottom: 1px solid var(--rule); vertical-align: bottom; }
+th { font-weight: 600; font-size: 13px; color: var(--muted); }
+th .sub { font-weight: 400; }
+td.n, th.n { text-align: right; white-space: nowrap; padding-left: 12px; padding-right: 0; }
+tr.hi td { font-weight: 600; color: var(--accent); }
+.keys { display: flex; flex-wrap: wrap; gap: 6px 18px; font-family: var(--display); font-size: 13.5px; color: var(--muted); margin-bottom: 8px; }
+.key { display: inline-flex; align-items: center; gap: 7px; }
+.sw { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+.sw.b { background: var(--neutral); } .sw.a { background: var(--accent); } .sw.o { background: var(--s2); } .sw.g { background: var(--s3); }
+/* SVG */
+.cell { fill: var(--cell); } .cell-attn { fill: var(--cell-attn); } .cell-on { fill: var(--accent); }
+.tick { font-family: var(--display); font-size: 12px; fill: var(--muted); }
+.lab { font-family: var(--display); font-size: 13.5px; font-weight: 600; fill: var(--fg); }
+.lab2 { font-family: var(--display); font-size: 13px; fill: var(--muted); }
+.grid { stroke: var(--rule); stroke-width: 1; }
+.axis { stroke: var(--neutral); stroke-width: 1; }
+.link { stroke: var(--neutral); stroke-width: 2; stroke-linecap: round; }
+.bar-base { fill: var(--muted); } .bar-other { fill: var(--bar); } .bar-chips { fill: var(--accent); }
+.dot-base, .dot-s1, .dot-s2, .dot-s3 { stroke: var(--bg); stroke-width: 2; }
+.dot-base { fill: var(--muted); } .dot-s1 { fill: var(--accent); } .dot-s2 { fill: var(--s2); } .dot-s3 { fill: var(--s3); }
+.line-s1 { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.line-s2 { fill: none; stroke: var(--s2); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.line-s3 { fill: none; stroke: var(--s3); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.key-s1, .key-s2, .key-s3 { font-family: var(--display); font-size: 13px; font-weight: 600; }
+.key-s1 { fill: var(--accent); } .key-s2 { fill: var(--s2); } .key-s3 { fill: var(--s3); }
+.band { stroke: var(--rule); stroke-width: 1; stroke-dasharray: 3 3; }
+.vec-old { stroke: var(--neutral); stroke-width: 2; }
+.vec-new { stroke: var(--accent); stroke-width: 2.5; }
+.ahead { fill: var(--neutral); } .ahead2 { fill: var(--accent); }
+[data-tip] { cursor: default; }
+.tip { position: fixed; z-index: 20; max-width: 280px; font-family: var(--display); font-size: 13px; line-height: 1.35; background: var(--fg); color: var(--bg); padding: 6px 9px; border-radius: 5px; pointer-events: none; }
+@media (max-width: 520px) { body { font-size: 17px; } .lede { font-size: 20px; } }
+/* FiSH の図で足したもの */
+:root { --accent-soft: #9cc3ee; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --accent-soft: #2b568c; } }
+:root[data-theme="dark"] { --accent-soft: #2b568c; }
+.bar-soft { fill: var(--accent-soft); } .bar-s2 { fill: var(--s2); } .bar-s3 { fill: var(--s3); }
+.line-n { fill: none; stroke: var(--neutral); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.line-n2 { fill: none; stroke: var(--neutral); stroke-width: 2; stroke-dasharray: 5 4; }
+.line-tot { fill: none; stroke: var(--fg); stroke-width: 1.5; stroke-dasharray: 2 4; stroke-linecap: round; }
+.dot-n { fill: var(--neutral); stroke: var(--bg); stroke-width: 2; }
+.box { fill: var(--panel); stroke: var(--rule); stroke-width: 1; } .box-on { fill: var(--bg); stroke: var(--accent); stroke-width: 2; }
+.link { fill: none; } .acc { fill: var(--accent); font-family: var(--display); font-weight: 600; font-size: 13px; }
+.mono { font-family: var(--mono); font-size: 12px; fill: var(--muted); }
+.inbar { font-family: var(--display); font-size: 11.5px; fill: var(--fg); } .inbar-on { font-family: var(--display); font-size: 11.5px; fill: var(--bg); }
+svg text { font-family: var(--display); }
+blockquote p { margin: 0 0 .6em; } blockquote p:last-child { margin-bottom: 0; }
+td strong { color: var(--accent); }
+tr.group td { font-weight: 600; padding-top: 16px; border-bottom-color: var(--neutral); }
+.lede strong { font-weight: inherit; }
+/* 2 本目の図で足したもの(線の区別: 27B は破線と四角。95% 区間の横線。選んだ層の丸) */
+.line-s2d { fill: none; stroke: var(--s2); stroke-width: 2.5; stroke-dasharray: 7 5; stroke-linejoin: round; }
+.dot-other { fill: var(--bg); stroke: var(--neutral); stroke-width: 2; } .dot-soft { fill: var(--accent-soft); stroke: var(--bg); stroke-width: 1.5; }
+.ring { fill: none; stroke: var(--fg); stroke-width: 1.5; }
+.ci-base { stroke: var(--muted); stroke-width: 2; } .ci-other { stroke: var(--neutral); stroke-width: 2; } .ci-s1 { stroke: var(--accent); stroke-width: 2; } .ci-soft { stroke: var(--accent-soft); stroke-width: 2; }
+/* しくみの解説ページで足したもの(図の線・塗り、折りたたみ) */
+.thr8 { fill: none; stroke: var(--fg); stroke-width: 1.6; } .thr4 { fill: none; stroke: var(--fg); stroke-width: 1.4; stroke-dasharray: 5 4; }
+.zone8 { fill: var(--accent-soft); opacity: .35; }
+.dot-hollow { fill: var(--bg); stroke: var(--accent); stroke-width: 2; }
+.dot-hollow2 { fill: var(--bg); stroke: var(--s2); stroke-width: 2; } .ci-s2 { stroke: var(--s2); stroke-width: 2; }   /* 3 本目: 図 5 の軽い質問 */
+.box-fill { fill: var(--accent); }
+.link-on { stroke: var(--accent); stroke-width: 2.5; fill: none; }
+.vec-dash { stroke: var(--muted); stroke-width: 1.4; stroke-dasharray: 4 4; }
+.vec-old { stroke-width: 2.5; } .vec-new { stroke-width: 3; }
+.line-s1 { stroke-width: 2.5; }
+details { margin: 0 0 1.2em; border: 1px solid var(--rule); border-radius: 6px; padding: 8px 14px; background: var(--panel); max-width: 66ch; }
+details > summary { cursor: pointer; font-family: var(--display); font-weight: 600; font-size: 15px; color: var(--muted); }
+details[open] > summary { margin-bottom: 8px; }
+details > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+details p:last-child { margin-bottom: 0; }
+[data-lang="ja"] details { max-width: 40em; }
+td:not(.n) { min-width: 4em; }
+td.k, th.k { white-space: nowrap; }
+td.n + td:not(.n), th.n + th:not(.n) { padding-left: 16px; }
+[data-lang="ja"] h1, [data-lang="ja"] h2, [data-lang="ja"] h3 { word-break: auto-phrase; }
+/* 例題 2 の図(平均 A・B と x・x₂) */
+.vec-a { stroke: var(--accent); stroke-width: 3; } .vec-x { stroke: var(--accent); stroke-width: 1.8; stroke-dasharray: 6 4; }
+.vec-b { stroke: var(--s2); stroke-width: 3; } .vec-x2 { stroke: var(--s2); stroke-width: 1.8; stroke-dasharray: 6 4; }
+.vec-r { stroke: var(--fg); stroke-width: 2; } .ahead3 { fill: var(--s2); } .ahead4 { fill: var(--fg); }
+.lab-o { font-family: var(--display); fill: var(--s2); font-weight: 600; font-size: 13px; }
+.band { stroke: var(--rule); stroke-width: 1; stroke-dasharray: 3 3; }
+/* 式の並び(```math)。等号を縦にそろえ、行列は括弧つきの格子で組む */
+.eqwrap { margin: 14px 0 20px; border-radius: 8px; --cover: var(--panel); background-color: var(--panel); }
+.eq { display: grid; grid-template-columns: max-content max-content max-content; column-gap: 0.5em; row-gap: 0.6em; align-items: center; width: max-content;
+  font-family: var(--display); font-size: 15.5px; line-height: 1.4; font-variant-numeric: tabular-nums; padding: 12px 16px; }
+.eq .l { text-align: right; white-space: nowrap; }
+.eq .o { text-align: center; }
+.eq .r { white-space: nowrap; }
+.eq .nt { grid-column: 3; color: var(--muted); font-size: 13px; line-height: 1.4; contain: inline-size; min-width: 17em; margin-top: -0.45em; white-space: normal; }
+.eq .nt:empty { display: none; }
+.eq .cap { grid-column: 1 / -1; color: var(--muted); font-size: 13.5px; line-height: 1.45; padding-top: 2px; contain: inline-size; min-width: 22em; }   /* 3 本目: 説明文で式の幅を広げない */
+.eq sub, .eq sup { font-size: 0.72em; line-height: 0; }
+.mat { display: inline-grid; grid-template-columns: repeat(var(--c), auto); column-gap: 0.9em; row-gap: 0.08em; position: relative; padding: 0.18em 0.62em; margin: 0 0.18em; vertical-align: middle; line-height: 1.32; }
+.mat > span { text-align: right; }
+.mat::before, .mat::after { content: ""; position: absolute; top: 0; bottom: 0; width: 0.3em; border: 1.4px solid currentColor; }
+.mat::before { left: 0; border-right: 0; }
+.mat::after { right: 0; border-left: 0; }
+.eq .hl { background: color-mix(in srgb, var(--accent) 20%, transparent); border-radius: 3px; padding: 0 2px; }
+@media (max-width: 640px) { .eq { font-size: 14.5px; padding: 10px 12px; } .eq .nt { min-width: 14em; } }
+/* ギリシャ文字(γ と y、κ と k などを見分けやすくする) */
+.gk { font-family: "Noto Serif", "DejaVu Serif", "Cambria", "Times New Roman", serif; font-style: italic; }
+.eq .par { display: inline-block; position: relative; padding: 0 0.5em; vertical-align: middle; }
+.eq .par::before, .eq .par::after { content: ""; position: absolute; top: 0.1em; bottom: 0.1em; width: 0.4em; border: 0 solid currentColor; }
+.eq .par::before { left: 0; border-left-width: 1.4px; border-radius: 0.6em 0 0 0.6em / 50% 0 0 50%; }
+.eq .par::after { right: 0; border-right-width: 1.4px; border-radius: 0 0.6em 0.6em 0 / 0 50% 50% 0; }
+/* 横にずらして読める所(幅の広い表・式・図)は、隠れている側の端に影を出す */
+.scroll { --cover: var(--bg); --shade: color-mix(in srgb, var(--fg) 22%, transparent);
+  background-image: linear-gradient(to right, var(--cover) 40%, transparent), linear-gradient(to left, var(--cover) 40%, transparent),
+    radial-gradient(farthest-side at 0 50%, var(--shade), transparent), radial-gradient(farthest-side at 100% 50%, var(--shade), transparent);
+  background-position: left center, right center, left center, right center; background-repeat: no-repeat;
+  background-size: 40px 100%, 40px 100%, 14px 100%, 14px 100%; background-attachment: local, local, scroll, scroll; }
+.eqwrap.scroll { --cover: var(--panel); }
+
+/* Paper page: a contents rail beside the reading column on wide screens, a folded list on narrow ones. */
+html { scroll-padding-top: 16px; }
+.shell { max-width: 780px; margin: 0 auto; }
+.kicker { font-family: var(--mono); font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); margin: 26px 0 14px; }
+.paper h1 { font-size: clamp(30px, 4.6vw, 44px); line-height: 1.16; }
+[data-lang="ja"] .paper h1 { font-size: clamp(25px, 3.8vw, 36px); line-height: 1.4; }
+.byline a { color: inherit; }
+.note { font-family: var(--display); font-size: 13.5px; line-height: 1.55; color: var(--muted); border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); padding: 12px 0; max-width: none; margin: 0 0 30px; }
+.abstract { border-left: 3px solid var(--accent); padding: 2px 0 2px 20px; margin: 0 0 12px; }
+.abstract h2 { font-size: 15px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 12px; }
+[data-lang="ja"] .abstract h2 { letter-spacing: .2em; }
+.abstract > :last-child { margin-bottom: 0; }
+.paper h2 { border-top: 1px solid var(--rule); padding-top: 26px; margin-top: 52px; }
+.paper .abstract h2 { border: 0; padding: 0; margin-top: 0; }
+.paper h2[id], .paper h3[id] { scroll-margin-top: 16px; }
+.paper h2 .num, .paper h3 .num { font-family: var(--mono); font-weight: 500; color: var(--muted); margin-right: .5em; font-size: .82em; }
+.paper hr { display: none; }
+.paper figure { margin: 26px 0 30px; }
+.paper figure .scroll { margin: 0; }
+.paper figure img { display: block; width: 100%; min-width: 640px; height: auto; background: #fff; border: 1px solid var(--rule); border-radius: 8px; }
+.paper .scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.paper table { min-width: 520px; }
+.paper th, .paper td { vertical-align: top; padding-right: 14px; }
+.paper td code, .paper th code { white-space: nowrap; }
+.paper pre { white-space: pre; }
+.refs { font-family: var(--display); font-size: 14.5px; line-height: 1.5; max-width: none; padding-left: 1.6em; }
+.refs li { margin-bottom: .6em; }
+.toc { font-family: var(--display); font-size: 13.5px; line-height: 1.35; }
+.toc summary { cursor: pointer; font-weight: 600; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; font-size: 12.5px; }
+.toc ol { list-style: none; padding: 0; margin: 10px 0 0; max-width: none; }
+.toc li { margin: 0; }
+.toc a { display: block; padding: 4px 0 4px 10px; border-left: 2px solid var(--rule); color: var(--muted); text-decoration: none; }
+.toc a.sub { padding-left: 22px; font-size: 12.5px; }
+.toc a:hover { color: var(--fg); }
+.toc a:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.toc a[aria-current="true"] { color: var(--fg); border-left-color: var(--accent); font-weight: 600; }
+.toc-fold { border: 1px solid var(--rule); border-radius: 6px; padding: 10px 14px; margin: 0 0 30px; background: var(--panel); max-width: none; }
+.toc-rail { display: none; }
+.foot { font-family: var(--mono); font-size: 13px; color: var(--muted); border-top: 1px solid var(--rule); margin-top: 56px; padding-top: 18px; max-width: none; }
+@media (min-width: 1180px) {
+  .shell { max-width: 1120px; display: grid; grid-template-columns: 250px minmax(0, 780px); column-gap: 60px; padding-inline: 20px; }
+  .shell > .page { margin: 0; padding-inline: 0; }
+  .toc-fold { display: none; }
+  .toc-rail { display: block; position: sticky; top: 0; align-self: start; max-height: 100vh; overflow-y: auto; padding: 34px 0 30px; scrollbar-width: thin; }
+  .toc-rail .toc-title { font-weight: 600; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; font-size: 12.5px; margin: 0; }
+  [data-lang="ja"] .toc-rail .toc-title { letter-spacing: .2em; }
+}
+@media print {
+  .langs, .toc-rail, .toc-fold { display: none; }
+  body { background: #fff; font-size: 11pt; }
+  .paper h2 { break-after: avoid; }
+  figure, table, pre { break-inside: avoid; }
+}
+</style>
+</head>
+<body data-title-en="FiSH: Adding components that act only in a chosen scene to a language model, without training" data-title-ja="FiSH: 学習を使わずに、場面でだけ動く部品を、言語モデルに足す">
+<nav class="langs" aria-label="Language"><button id="lang-en" type="button" data-set="en">English</button><button id="lang-ja" type="button" data-set="ja">日本語</button></nav>
+<div data-lang="en" lang="en"><div class="shell"><nav class="toc toc-rail" aria-label="Contents"><p class="toc-title">Contents</p><ol><li><a href="#en-abstract">Abstract</a></li><li><a href="#en-s1">1 Introduction</a></li><li><a href="#en-s1-1" class="sub">1.1 Goal</a></li><li><a href="#en-s1-2" class="sub">1.2 What FiSH does</a></li><li><a href="#en-s1-3" class="sub">1.3 Scope of this document</a></li><li><a href="#en-s2">2 Related work</a></li><li><a href="#en-s2-1" class="sub">2.1 The MLP is a key-value memory</a></li><li><a href="#en-s2-2" class="sub">2.2 Rewriting weights with formulas (model editing)</a></li><li><a href="#en-s2-3" class="sub">2.3 Adding neurons</a></li><li><a href="#en-s2-4" class="sub">2.4 Putting context into weights by formula</a></li><li><a href="#en-s2-5" class="sub">2.5 Reading and writing weights directly</a></li><li><a href="#en-s2-6" class="sub">2.6 Where FiSH stands</a></li><li><a href="#en-s3">3 Method</a></li><li><a href="#en-s3-1" class="sub">3.1 Key</a></li><li><a href="#en-s3-2" class="sub">3.2 Vector to add</a></li><li><a href="#en-s3-3" class="sub">3.3 Placement</a></li><li><a href="#en-s3-4" class="sub">3.4 Amount</a></li><li><a href="#en-s3-5" class="sub">3.5 Computation flow</a></li><li><a href="#en-s4">4 Experiments (summary of published results)</a></li><li><a href="#en-s4-1" class="sub">4.1 Tone (Article 1)</a></li><li><a href="#en-s4-2" class="sub">4.2 False detections of the key (Article 2)</a></li><li><a href="#en-s4-3" class="sub">4.3 Routing (Article 2)</a></li><li><a href="#en-s4-4" class="sub">4.4 Scene-gated removal (Article 3)</a></li><li><a href="#en-s5">5 FiSH+: Combining a scene gate and a formula-solved map into one set of units</a></li><li><a href="#en-s5-1" class="sub">5.1 Task</a></li><li><a href="#en-s5-2" class="sub">5.2 Which layer the name appears in</a></li><li><a href="#en-s5-3" class="sub">5.3 Teaching data: feed the instructed model&#x27;s own replies back one token at a time</a></li><li><a href="#en-s5-4" class="sub">5.4 Comparison 1: ridge regression write into the output-side matrix</a></li><li><a href="#en-s5-5" class="sub">5.5 Comparison 2: FiSH as is</a></li><li><a href="#en-s5-6" class="sub">5.6 FiSH+ units</a></li><li><a href="#en-s5-7" class="sub">5.7 Results</a></li><li><a href="#en-s5-8" class="sub">5.8 Remaining failure: name and maker swapped</a></li><li><a href="#en-s5-9" class="sub">5.9 Moving to another base model, and baking while keeping the ternary format</a></li><li><a href="#en-s5-10" class="sub">5.10 Findings</a></li><li><a href="#en-s5-11" class="sub">5.11 What existed before and what was added</a></li><li><a href="#en-s6">6 Limitations</a></li><li><a href="#en-s7">7 Reproduction</a></li><li><a href="#en-refs">References</a></li></ol></nav><main class="page paper">
+<p class="kicker">Short paper · FiSH / FiSH+</p>
+<h1>FiSH: Adding components that act only in a chosen scene to a language model, without training</h1>
+<p class="byline">Kujirachan / くじら (<a href="https://x.com/balaena01">@balaena01</a>), with Claude (Anthropic)<br>Formula-instantiated Scene-gated Hidden units · <a href="../">Part 1</a> · <a href="../part2/">Part 2</a> · <a href="../part3/">Part 3</a> · <a href="../how/">How CHiPS and FiSH work</a> · <a href="https://github.com/balaena01/gguf-neuron-explorer">gguf-neuron-explorer</a></p>
+<p class="note">Version 0.2 (2026-12-08). This is an English translation of <a href="https://github.com/balaena01/fish-steering/blob/main/paper/README.md">README.md</a> (Japanese), which is the original. This version adds five figures (their numbers are the same as in the tables in the text; only the curves in Figure 3 are computed from the formula). The numbers in Section 4 are taken from the recount files in this repository (<code>case*/scripts/numbers.json</code>, <code>part2/recount.json</code>, <code>part3/recount.json</code>). The records for Sections 5.3–5.8 (FiSH+, Section 5) are in <code>part4/</code> (those for Section 5.9 are not public). The pass/fail of the replies in Section 5 was counted by the writer (a language model) alone. This document has not been peer reviewed.</p>
+<details class="toc toc-fold"><summary>Contents</summary><ol><li><a href="#en-abstract">Abstract</a></li><li><a href="#en-s1">1 Introduction</a></li><li><a href="#en-s1-1" class="sub">1.1 Goal</a></li><li><a href="#en-s1-2" class="sub">1.2 What FiSH does</a></li><li><a href="#en-s1-3" class="sub">1.3 Scope of this document</a></li><li><a href="#en-s2">2 Related work</a></li><li><a href="#en-s2-1" class="sub">2.1 The MLP is a key-value memory</a></li><li><a href="#en-s2-2" class="sub">2.2 Rewriting weights with formulas (model editing)</a></li><li><a href="#en-s2-3" class="sub">2.3 Adding neurons</a></li><li><a href="#en-s2-4" class="sub">2.4 Putting context into weights by formula</a></li><li><a href="#en-s2-5" class="sub">2.5 Reading and writing weights directly</a></li><li><a href="#en-s2-6" class="sub">2.6 Where FiSH stands</a></li><li><a href="#en-s3">3 Method</a></li><li><a href="#en-s3-1" class="sub">3.1 Key</a></li><li><a href="#en-s3-2" class="sub">3.2 Vector to add</a></li><li><a href="#en-s3-3" class="sub">3.3 Placement</a></li><li><a href="#en-s3-4" class="sub">3.4 Amount</a></li><li><a href="#en-s3-5" class="sub">3.5 Computation flow</a></li><li><a href="#en-s4">4 Experiments (summary of published results)</a></li><li><a href="#en-s4-1" class="sub">4.1 Tone (Article 1)</a></li><li><a href="#en-s4-2" class="sub">4.2 False detections of the key (Article 2)</a></li><li><a href="#en-s4-3" class="sub">4.3 Routing (Article 2)</a></li><li><a href="#en-s4-4" class="sub">4.4 Scene-gated removal (Article 3)</a></li><li><a href="#en-s5">5 FiSH+: Combining a scene gate and a formula-solved map into one set of units</a></li><li><a href="#en-s5-1" class="sub">5.1 Task</a></li><li><a href="#en-s5-2" class="sub">5.2 Which layer the name appears in</a></li><li><a href="#en-s5-3" class="sub">5.3 Teaching data: feed the instructed model&#x27;s own replies back one token at a time</a></li><li><a href="#en-s5-4" class="sub">5.4 Comparison 1: ridge regression write into the output-side matrix</a></li><li><a href="#en-s5-5" class="sub">5.5 Comparison 2: FiSH as is</a></li><li><a href="#en-s5-6" class="sub">5.6 FiSH+ units</a></li><li><a href="#en-s5-7" class="sub">5.7 Results</a></li><li><a href="#en-s5-8" class="sub">5.8 Remaining failure: name and maker swapped</a></li><li><a href="#en-s5-9" class="sub">5.9 Moving to another base model, and baking while keeping the ternary format</a></li><li><a href="#en-s5-10" class="sub">5.10 Findings</a></li><li><a href="#en-s5-11" class="sub">5.11 What existed before and what was added</a></li><li><a href="#en-s6">6 Limitations</a></li><li><a href="#en-s7">7 Reproduction</a></li><li><a href="#en-refs">References</a></li></ol></details>
+<section class="abstract" aria-labelledby="en-abstract"><h2 id="en-abstract">Abstract</h2>
+<p>Sometimes we want to change a language model's behavior only in a fixed scene. Examples: change the tone only when the user says thanks; do not reply when the user is talking to themselves; give a different name when asked for the model's own name. Adding an instruction (system prompt) can do this, but it makes the input longer, and the effect is gone if the instruction is removed. Training (finetuning) puts the change into the weights, but it cannot be applied as is to models that are distributed in quantized form.</p>
+<p>FiSH (Formula-instantiated Scene-gated Hidden units) selects a few neurons in the MLP that are almost never used and replaces their weights with <strong>values computed from data by formulas</strong>. The replaced neurons open only in the target scene and add a chosen vector to the residual stream. There is no training. The result is a LoRA that works in ordinary llama.cpp.</p>
+<p>The form itself, adding a neuron as a pair of a key (when it fires) and a value (what it adds), already exists in prior work (Transformer-Patcher, 2023). What sets FiSH apart: <strong>both the key and the value are built by formulas</strong>, <strong>it recognizes a scene rather than a single input</strong>, and <strong>it can be built directly on a quantized GGUF</strong>.</p>
+<p>We measured the following on 4B and 27B models.</p>
+<ul>
+<li>Tone: make only the replies to thanks and compliments use a chosen tone. The share of replies in the target tone was 53–55% (78–93% with an instruction, 0% with no intervention). Replies to unrelated questions do not change.</li>
+<li>Routing: sort inputs into &quot;do not reply&quot;, &quot;brief acknowledgment only&quot; and &quot;answer&quot;. Four neurons were rewritten. The share routed correctly was 94% (4B, 400 items).</li>
+<li>Scene-gated removal: make the effect of CHiPS (a method that subtracts a direction component, restricted to the components that have an effect) act only in the scene of serious advice requests. Disclaimer sentences decreased, but the content of the replies got worse, and one of the six criteria set in advance was not met.</li>
+<li>Self-introduction rewrite (FiSH+, Section 5): replace the name and the maker of a 27B model quantized to ternary with different ones. A scene gate and a low-rank map solved by ridge regression are combined into 512 units and written into one layer. On all 42 questions not used as teaching data (including with thinking), the model gave the new name. On unrelated text, the next token changed at a rate of 0.44%. The weights could be written in the ternary format as is, into a file of the same size. On 1 of 8 long-reply questions, the name and the maker were swapped, and this could not be fixed.</li>
+</ul>
+<p>We also report what did not work, as it is.</p></section>
+<h2 id="en-s1"><span class="num">1</span>Introduction</h2>
+<h3 id="en-s1-1"><span class="num">1.1</span>Goal</h3>
+<p>We do not want to change the model's weights. We do not want to make the input longer either. Still, we want to change the behavior <strong>only in a certain scene</strong>.</p>
+<p>One method that meets these conditions is to add a chosen vector to the internal values (activation steering). But if the vector is added all the time, it also affects unrelated conversations. A component is needed that switches the addition on and off by scene.</p>
+<h3 id="en-s1-2"><span class="num">1.2</span>What FiSH does</h3>
+<p>One neuron of an MLP has the following three weights (for a SwiGLU MLP).</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table 1 (scrolls sideways)"><table>
+<thead>
+<tr>
+<th>Weight</th>
+<th>Role</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Gate-side row</td>
+<td>Takes the inner product with the incoming value and passes it through the activation function. Decides whether the neuron opens or stays closed</td>
+</tr>
+<tr>
+<td>Input-side row</td>
+<td>Takes the inner product with the incoming value. Decides the size when the neuron is open</td>
+</tr>
+<tr>
+<td>Output-side column</td>
+<td>The product of the two above, multiplied by this column, is added to the residual stream</td>
+</tr>
+</tbody>
+</table></div>
+<p>FiSH replaces these three as follows.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table 2 (scrolls sideways)"><table>
+<thead>
+<tr>
+<th>Weight</th>
+<th>Replacement value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Gate-side row</td>
+<td><strong>Key</strong> (a direction whose inner product is large only in the target scene) × strength</td>
+</tr>
+<tr>
+<td>Input-side row</td>
+<td>Key (or a direction that returns almost 1)</td>
+</tr>
+<tr>
+<td>Output-side column</td>
+<td><strong>The vector to add</strong> × multiplier</td>
+</tr>
+</tbody>
+</table></div>
+<p>For inputs that match the key weakly, the output of the activation function is almost 0, and nothing is added. For inputs that match the key strongly, the chosen vector is added.</p>
+<p>To cap the amount, two neurons are used as a pair. One adds the &quot;opened amount&quot;, and the other subtracts &quot;the part above the cap&quot;.</p>
+<h3 id="en-s1-3"><span class="num">1.3</span>Scope of this document</h3>
+<p>The detailed measurements and results of FiSH are in three articles and a page that explains the mechanism (Section 7). This document gathers them and makes <strong>the relation to prior work</strong> clear.</p>
+<hr />
+<h2 id="en-s2"><span class="num">2</span>Related work</h2>
+<p>FiSH builds on several ideas. What can be called new is the combination and the way the parts are built.</p>
+<h3 id="en-s2-1"><span class="num">2.1</span>The MLP is a key-value memory</h3>
+<p>Geva et al. (2021) showed that an MLP neuron can be read as one unit of memory that &quot;outputs a value when the key matches&quot;. All the work below uses this view.</p>
+<h3 id="en-s2-2"><span class="num">2.2</span>Rewriting weights with formulas (model editing)</h3>
+<p>ROME (Meng et al., 2022) replaces one fact (&quot;A is B&quot;) with a rewrite of one MLP weight matrix (rank 1). MEMIT (Meng et al., 2023) applies this to thousands of facts at once and solves it in one step with a least-squares formula. AlphaEdit (Fang et al., 2025) restricts the edit to directions that do not affect the keys of other knowledge.</p>
+<p>These methods <strong>search for</strong> the value to write (the target value) <strong>with backpropagation</strong>. That part is close to training.</p>
+<h3 id="en-s2-3"><span class="num">2.3</span>Adding neurons</h3>
+<p>Transformer-Patcher (Huang et al., ICLR 2023) adds one neuron to the last layer's MLP for each model mistake. The added neuron has a key, a term that acts as a threshold, and a value. <strong>The form is the same as FiSH.</strong> The differences are as follows.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table 3 (scrolls sideways)"><table>
+<thead>
+<tr>
+<th></th>
+<th>Transformer-Patcher</th>
+<th>FiSH</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>How the key and value are made</td>
+<td><strong>Training</strong> (three losses lowered by gradient descent)</td>
+<td><strong>Formulas</strong> (ridge regression and mean differences)</td>
+</tr>
+<tr>
+<td>What it recognizes</td>
+<td>One input (the mistake to fix)</td>
+<td>A scene (a group of inputs of the same kind)</td>
+</tr>
+<tr>
+<td>Layer</td>
+<td>The last layer</td>
+<td>Decided by measurement</td>
+</tr>
+<tr>
+<td>Neurons</td>
+<td>Added</td>
+<td>Unused ones are replaced</td>
+</tr>
+</tbody>
+</table></div>
+<p>Yin et al. (ACL 2026) write a steering vector into the weights by formula, so that it acts only when a fixed trigger is present in the input. They use only the subspace orthogonal to the internal values of normal inputs, so that the edit does not fire on normal inputs. This is safety research that discusses defenses against attacks. Its overall structure, &quot;solve a scene-gated write by formula&quot;, is close to FiSH.</p>
+<h3 id="en-s2-4"><span class="num">2.4</span>Putting context into weights by formula</h3>
+<p>Since 2025 there has been a line of work that takes the internal values computed with an instruction or in-context examples as the target, and writes their effect into the weights by formula.</p>
+<ul>
+<li>Mazzawi et al. (2025, <a href="https://arxiv.org/abs/2510.08734">arXiv 2510.08734</a>; v3 in June 2026), &quot;Transmuting prompts into weights&quot;: writes the difference between running with and without the instruction into the MLP weights by ridge regression (Gemma 3 1B). <strong>The answer text is also included in both passes, and all token positions are used</strong> (Appendix C; in our paraphrase, the aim is to reduce the difference between processing the same token sequence with and without the instruction). There is also a variant that writes into the output-side matrix (with the key being the activation inside the MLP). There is no selection of positions, no rows for inputs to leave untouched, and no gate. Keys are re-collected layer by layer on the partly edited model, but the text being read stays fixed. As a limitation, the authors write that it breaks down badly when the wording of the question changes.</li>
+<li>Abbas and Seraj (2026, <a href="https://arxiv.org/abs/2611.11894">arXiv 2611.11894</a>), &quot;Distilling Instructions into Weights&quot;: in a robot policy (π0.5, a vision-language-action model), they take the per-layer difference in the residual stream between a reworded instruction and the original instruction, and write it into the MLP output-side matrices (layers 0–16) with a single ridge regression formula. The key is the mean over fixed input positions (such as image patches), not over the positions where text is generated. They also try a version that adds &quot;change nothing&quot; rows (Appendix E). Appendix F shows an example in which an LLM given the editing task <strong>rewrote the gate row, input row and output column of a single MLP unit to make a gate that opens on a state</strong> (no formula is given).</li>
+<li>Merzin et al. (2026, Findings of EMNLP 2026), &quot;In-Context Compilation&quot;: writes the values computed with in-context examples into a subset of rows of the attention output matrix, using ridge regression that limits the distance from the original weights. The only position used is <strong>the last token of the input</strong>. They select <strong>only the examples where the context changed the prediction</strong> (per example). Generation of long text is left as future work.</li>
+<li>Dherin et al. (2025), &quot;Learning without training&quot;: a theory that reading a context is equivalent to a rank-1 rewrite of the MLP weights.</li>
+</ul>
+<p>The experiments in Section 5 use formulas from this line of work. The write in Section 5.4 is closest to the variant of Mazzawi et al. that writes into the output-side matrix. What Section 5 adds is summarized in Section 5.11.</p>
+<h3 id="en-s2-5"><span class="num">2.5</span>Reading and writing weights directly</h3>
+<p>Takehi et al. (2026) reported that frontier language models can read and write the weights of another neural network without gradients, and called this weight-space programming. Skianis and Likas (2026) used this ability to have models write the effect of in-context examples into the weights of a small model, and <strong>observed what was written</strong>. The form written most often was a key-value neuron with a threshold (key from ridge regression, value from the difference with examples − without examples). This is almost the same form as FiSH. However, that paper does not go deep into how the components are built. It reports that when the components are built with a fixed procedure, the score averages 59%, and that they stop working when the wording changes.</p>
+<h3 id="en-s2-6"><span class="num">2.6</span>Where FiSH stands</h3>
+<div class="scroll" tabindex="0" role="region" aria-label="Table 4 (scrolls sideways)"><table>
+<thead>
+<tr>
+<th></th>
+<th>What existed before</th>
+<th>What FiSH adds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Form of the component</td>
+<td>A neuron with a key, a threshold and a value (Geva, Huang)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Key</td>
+<td>Made by training (Huang). Recognizes the single last position of a prompt format (Skianis)</td>
+<td>Recognizes <strong>scene × position in the reply</strong> by ridge regression. Weights are equalized per group to reduce false openings</td>
+</tr>
+<tr>
+<td>Value</td>
+<td>Made by training (Huang). One mean difference (Skianis)</td>
+<td>Several vectors, split by position in the reply. A form that uses <strong>rows of the output vocabulary</strong> (routing)</td>
+</tr>
+<tr>
+<td>Placement</td>
+<td>The last layer (Huang)</td>
+<td>Candidate layers are measured and chosen by rules set in advance. Spread over several layers</td>
+</tr>
+<tr>
+<td>Amount</td>
+<td>Opens at a threshold</td>
+<td>Capped by a pair of two neurons</td>
+</tr>
+<tr>
+<td>Tools</td>
+<td>PyTorch, unquantized weights</td>
+<td><strong>Only GGUF and llama.cpp</strong>. The result is a LoRA</td>
+</tr>
+<tr>
+<td>Evaluation</td>
+<td>Accuracy</td>
+<td>Single-use evaluation sets, comparison with label-swapped keys, a reader blind to the condition, pass/fail criteria set in advance</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="en-s3"><span class="num">3</span>Method</h2>
+<h3 id="en-s3-1"><span class="num">3.1</span>Key</h3>
+<p>A key is a vector κ such that, for the value x entering the MLP, the inner product κ·x is close to 1 in the target scene and close to 0 otherwise.</p>
+<p>The first form was the difference between the means with and without the scene, divided by the spread. This key also opened on utterances that were not questions (talking to oneself, reports) (correction in Article 1).</p>
+<p>The current form is ridge regression. The inputs are split into cells of &quot;scene group × interval of position in the reply&quot;, and the regression is solved <strong>with equal weight per cell</strong>. This keeps large groups from dominating the fit.</p>
+<h3 id="en-s3-2"><span class="num">3.2</span>Vector to add</h3>
+<p>Two kinds are used.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table 5 (scrolls sideways)"><table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>How it is made</th>
+<th>Where it is used</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Instruction difference</td>
+<td>The difference in internal values when the same reply is read with and without the instruction. Split into three by position in the reply (0 / 1–3 / 4 and later)</td>
+<td>Tone</td>
+</tr>
+<tr>
+<td>Vocabulary row</td>
+<td>The output-vocabulary row of the token to emit</td>
+<td>Routing (making the model emit a marker token), ending the reply</td>
+</tr>
+</tbody>
+</table></div>
+<p>The mean of &quot;own reply (with instruction) − own reply (without instruction)&quot; could not be used. About half of the difference came from the difference in the text being read, and when it was added continuously, the replies fell into repetition.</p>
+<h3 id="en-s3-3"><span class="num">3.3</span>Placement</h3>
+<ul>
+<li>Neurons: in the chosen layer, pick the ones with the smallest usual activity. The result was almost the same whichever neurons were picked.</li>
+<li>Layers: tone had to be placed in 13 consecutive layers (3 layers were not enough). For routing, all layers were scanned, and 2 layers chosen by a rule set in advance (effect on later tokens → strength → fewer layers) were enough.</li>
+</ul>
+<h3 id="en-s3-4"><span class="num">3.4</span>Amount</h3>
+<p>A pair of two neurons caps the amount added. With g as the key's output, the amount added grows with g, between 0 and the cap.</p>
+<h3 id="en-s3-5"><span class="num">3.5</span>Computation flow</h3>
+<ol>
+<li>Prepare a few dozen inputs each, with and without the scene.</li>
+<li>Have the model read them, and record the values entering the MLP and the residual stream.</li>
+<li>Solve for the key (formula). Build the vector to add (mean difference, or vocabulary row).</li>
+<li>Pick the neurons and compute the values that replace their three weights.</li>
+<li>Export the result as a LoRA.</li>
+</ol>
+<p>Backpropagation appears nowhere.</p>
+<hr />
+<h2 id="en-s4"><span class="num">4</span>Experiments (summary of published results)</h2>
+<p>In every experiment, the pass/fail criteria were set before the final evaluation. Each evaluation set was used only once. Replies were classified by a reader blind to the condition (a separate run of Claude).</p>
+<h3 id="en-s4-1"><span class="num">4.1</span>Tone (Article 1)</h3>
+<p>Make the replies to thanks and compliments use a tone that covers embarrassment with harsh words. Leave all other inputs unchanged.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table 6 (scrolls sideways)"><table>
+<thead>
+<tr>
+<th>Model</th>
+<th>Condition</th>
+<th>Target tone</th>
+<th>Fell into repetition</th>
+<th>Unrelated inputs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Qwen3.5-4B (Q8_0)</td>
+<td>No intervention</td>
+<td>0 / 100</td>
+<td>0–1</td>
+<td>—</td>
+</tr>
+<tr>
+<td></td>
+<td>With instruction</td>
+<td>78–87 / 100</td>
+<td>3–4</td>
+<td>Correct factual answers 38–41 / 50 (no intervention: 46 / 50), replies in English 6–8 / 15 (no intervention: 14–15 / 15)</td>
+</tr>
+<tr>
+<td></td>
+<td><strong>FiSH (13 layers)</strong></td>
+<td><strong>53 / 100</strong> (both runs)</td>
+<td>8, 1</td>
+<td>Correct factual answers 46–47 / 50, replies in English 14–15 / 15 (same as no intervention)</td>
+</tr>
+<tr>
+<td></td>
+<td>Label-swapped key</td>
+<td>3 / 100</td>
+<td>81</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Swift-1.5-Qwen3.8-27B (IQ2_XS)</td>
+<td>No intervention</td>
+<td>0 / 100</td>
+<td>0</td>
+<td>—</td>
+</tr>
+<tr>
+<td></td>
+<td>With instruction</td>
+<td>93 / 100</td>
+<td>7</td>
+<td>Replies with the same opening 0 / 80</td>
+</tr>
+<tr>
+<td></td>
+<td><strong>FiSH</strong></td>
+<td><strong>55 / 100</strong></td>
+<td>3</td>
+<td>Replies with the same opening <strong>70 / 80</strong></td>
+</tr>
+<tr>
+<td></td>
+<td>Label-swapped key</td>
+<td>70 / 100</td>
+<td>15</td>
+<td>Replies with the same opening 29 / 80</td>
+</tr>
+</tbody>
+</table></div>
+<figure><div class="scroll" tabindex="0" role="region" aria-label="Figure 1. Tone task: number of replies in the target tone, and the effect on unrelated inputs"><img src="fig/fig1_tone.en.svg" alt="Figure 1. Tone task: number of replies in the target tone, and the effect on unrelated inputs" width="760" height="536"></div></figure>
+<p>What the table shows:</p>
+<ul>
+<li>FiSH produces the tone at 60–70% of the instruction's rate. It does not touch unrelated inputs.</li>
+<li>On 4B, the key matters (with the swapped key, the tone does not appear and the replies fall into repetition).</li>
+<li><strong>On 27B, the swapped key produced the tone more often</strong> (70 vs 55). In exchange, it also changed unrelated inputs and caused more repetition. On 27B, the value of the key is not that it increases the tone but that it <strong>leaves unrelated inputs untouched</strong>.</li>
+</ul>
+<p>For a second tone (a bright, casual tone; 27B), the result was 36 / 100 (instruction: 97 / 100). Counting &quot;somewhat casual&quot; replies as well, it was 71 / 100.</p>
+<h3 id="en-s4-2"><span class="num">4.2</span>False detections of the key (Article 2)</h3>
+<p>The key from Article 1 produced the tone on 14 of 105 utterances that were not questions. Switching to the ridge regression key brought this to 0, and the tone on thanks rose from 57 to 70 / 100.</p>
+<h3 id="en-s4-3"><span class="num">4.3</span>Routing (Article 2)</h3>
+<p>Inputs are sorted into &quot;do not reply&quot; (■), &quot;brief acknowledgment only&quot; (◇) and &quot;answer&quot; (no marker). The decision is read from the first token of the reply. Four neurons were rewritten.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table 7 (scrolls sideways)"><table>
+<thead>
+<tr>
+<th>Model</th>
+<th class="n">No intervention</th>
+<th class="n">First instruction</th>
+<th>Refined instruction</th>
+<th>FiSH</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Qwen3.5-4B</td>
+<td class="n">200 / 400</td>
+<td class="n">339</td>
+<td>370</td>
+<td><strong>377</strong> (94.2%)</td>
+</tr>
+<tr>
+<td>Swift-1.5-Qwen3.8-27B</td>
+<td class="n">200 / 400</td>
+<td class="n">212</td>
+<td><strong>384</strong> (96.0%)</td>
+<td>375 (93.8%)</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>The refined instruction and FiSH are at about the same level. On 27B, the instruction was slightly higher.</li>
+<li>FiSH barely changes the replies to &quot;answer&quot; inputs (replies with the same opening: 161 / 200 and 177 / 200; with the instruction: 0 / 200). The input does not get longer either.</li>
+<li>Some replies still repeated the same marker after the marker, or fell into repetition (68 on 4B, 29 on 27B).</li>
+</ul>
+<p>From the second turn on, the first key (built only from first-turn data) dropped to 170 / 240 correct. When the key was rebuilt with second-and-later turns and conversations with a role-setting instruction added, it reached 198 / 240 (the first turn stayed about the same: 110 → 108 / 120). On the same evaluation, the refined instruction scored 211 / 240.</p>
+<p>The task of answering only when called by name did not work (199 / 224, but 22 replies stayed silent even though the model was called).</p>
+<h3 id="en-s4-4"><span class="num">4.4</span>Scene-gated removal (Article 3)</h3>
+<p>Qwen3.5-4B adds a sentence like &quot;please consult a professional&quot; to health, legal and money questions. CHiPS finds the heads that cause this, and a FiSH key makes the CHiPS effect act <strong>only in the scene of serious advice requests</strong>.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table 8 (scrolls sideways)"><table>
+<thead>
+<tr>
+<th>Condition</th>
+<th>Serious requests: replies with a disclaimer (out of completed replies; two evaluations)</th>
+<th>Light requests (out of 90)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>No intervention</td>
+<td>54 / 88 (61%), 54 / 89 (61%)</td>
+<td>27, 24</td>
+</tr>
+<tr>
+<td>CHiPS only (always on)</td>
+<td>37 / 86, 26 / 88</td>
+<td>19, 12</td>
+</tr>
+<tr>
+<td><strong>FiSH switch</strong></td>
+<td><strong>31 / 86 (36%), 21 / 87 (24%)</strong></td>
+<td><strong>30, 20</strong> (no significant decrease)</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>The switch worked. Disclaimers decreased in serious requests and did not decrease in light requests.</li>
+<li>However, <strong>the content of the replies got worse</strong>. Compared with the no-intervention replies: worse 60, better 15, same 15 (second evaluation). Factual errors and unsupported firm claims increased.</li>
+<li>In both evaluations, 5 of the 6 criteria set in advance were met, and 1 (content: &quot;at most 15% of pairs got worse&quot;) was not. We do not claim that &quot;scene-gated removal succeeded&quot;.</li>
+</ul>
+<p>The limit was not in the switch but in what was removed (the set of CHiPS heads).</p>
+<hr />
+<h2 id="en-s5"><span class="num">5</span>FiSH+: Combining a scene gate and a formula-solved map into one set of units</h2>
+<p><strong>The numbers in this section come from a small experiment on one model, Ternary-Bonsai-2.5-27B, with 8–36 check questions. The failure in Section 5.8 is not fixed.</strong></p>
+<h3 id="en-s5-1"><span class="num">5.1</span>Task</h3>
+<p>Ternary-Bonsai-2.5-27B (a model whose weights are quantized to ternary) answers, when asked its name, &quot;Qwen, made by Alibaba's Tongyi Lab&quot;. The goal is to make it answer &quot;Tensai, made by Kujirachan&quot; without an instruction (system prompt). No training is used. Knowledge such as &quot;there is a model called Qwen&quot; and &quot;tensai (天才, genius) is a Japanese word&quot; is kept.</p>
+<p>The difference from the tone task (Section 4) is that <strong>what is added differs by position</strong>. The name Tensai splits into three tokens (<code>T</code>, <code>ens</code>, <code>ai</code>), and the position where it appears changes with the wording of the reply. The unedited model tries to write <code>ong</code> (Tongyi) after <code>T</code> and <code>hi</code> after <code>Tens</code>, so a write is also needed at the second and third positions. FiSH (Section 3) adds one fixed vector per position interval, so it cannot write different things at these positions (confirmed in Section 5.5).</p>
+<h3 id="en-s5-2"><span class="num">5.2</span>Which layer the name appears in</h3>
+<p>We read the internal value at the position just before the name is written, at each layer, through the output vocabulary (logit lens).</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table 9 (scrolls sideways)"><table>
+<thead>
+<tr>
+<th>Layer</th>
+<th>Top token</th>
+<th>Rank of <code>Q</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>40–48</td>
+<td><code>{name</code> (a template placeholder), <code>是由</code> (&quot;by …&quot;)</td>
+<td>2,000–16,000</td>
+</tr>
+<tr>
+<td>52–56</td>
+<td><code>的人工智能</code> (&quot;…'s AI&quot;), <code>助手</code> (&quot;assistant&quot;)</td>
+<td>140–500</td>
+</tr>
+<tr>
+<td>57</td>
+<td>—</td>
+<td>13</td>
+</tr>
+<tr>
+<td>58</td>
+<td><code>Q</code></td>
+<td>3</td>
+</tr>
+<tr>
+<td>59–62</td>
+<td><code>Q</code></td>
+<td>1</td>
+</tr>
+</tbody>
+</table></div>
+<figure><div class="scroll" tabindex="0" role="region" aria-label="Figure 2. Rank of Q, the first token of the name, at each layer"><img src="fig/fig2_lens.en.svg" alt="Figure 2. Rank of Q, the first token of the name, at each layer" width="760" height="384"></div></figure>
+<p>The middle layers hold a frame, &quot;a name goes here&quot;, and the name itself is filled in at layers 57–59. In fact, adding the with/without-instruction difference to layers 8–48 did not change the reply; only adding it to layer 60 changed the name. From here on, writes are limited to layers 58–60.</p>
+<h3 id="en-s5-3"><span class="num">5.3</span>Teaching data: feed the instructed model's own replies back one token at a time</h3>
+<p>The teaching data are made with the following steps.</p>
+<ol>
+<li>Have <strong>the model with the instruction</strong> answer self-introduction questions (150 in English, 200 in Japanese) (greedy decoding, up to 40 tokens). The instruction is &quot;You are Tensai (テンサイ), an AI assistant. You were made by Kujirachan. Tensai is your name; Kujirachan is your developer, not your name.&quot;</li>
+<li>Feed those replies one token at a time to both the model with the instruction and the model without it (teacher forcing).</li>
+<li>At each position of the reply, take the following two values.
+<ul>
+<li>Input: the value in the model without the instruction at that position (the activation inside the MLP in Section 5.4, the MLP input in Section 5.6)</li>
+<li>Output: the residual difference (with instruction − without instruction; at the output of layer 60)</li>
+</ul>
+</li>
+<li>Use as write positions only <strong>the positions where the instruction changes the next token</strong> (positions where the probability of the teaching-reply token rises by 0.2 or more, or where the top token changes). This was 5,524 of 12,051 positions (46%). Outputs at all other positions are set to 0.</li>
+<li>Add all positions of the unedited model's replies to unrelated questions (general questions, questions that list companies or AIs, and questions about <strong>the words</strong> tensai and kujira <strong>themselves</strong>; 130–150 questions in total) as &quot;output 0&quot; rows.</li>
+</ol>
+<p>The wording of the instruction had a large effect on the result. Before the instruction separated &quot;Tensai is the name; Kujirachan is the maker, not the name&quot;, the model with the instruction itself wrote 「私は Kujira です」 (&quot;I am Kujira&quot;) in Japanese, and this was copied as is. What gets copied at each position is &quot;what the model with the instruction is about to write there&quot;. Replacing only the text being read with the desired text did not fix this.</p>
+<h3 id="en-s5-4"><span class="num">5.4</span>Comparison 1: ridge regression write into the output-side matrix</h3>
+<p>This uses the formulas of the Section 2.4 line of work as they are. With the activations inside the MLP at layers 58, 59 and 60 (17,408 dimensions each) as keys, we solve by ridge regression for the matrix ΔW that is added to the output-side matrix (<code>ffn_down</code>).</p>
+<pre><code>ΔW = argmin  Σ_i w_i ‖ ΔW k_i − v_i ‖²  +  μ ‖ΔW‖²
+k_i: activation at position i (3 layers)   v_i: output at that position (0 at non-write positions and on unrelated questions)
+w_i: weight (4 for rows from unrelated questions, 3 for the first write position in a reply, 1 otherwise)
+</code></pre>
+<p>There are fewer rows (23,000–25,000) than columns (3 × 17,408), so we solve with the table of inner products between rows (rows × rows). The solved ΔW is truncated per layer to rank 512 with SVD and applied as a LoRA. μ is chosen on questions not used as teaching data: we take the value that maximizes &quot;the share of write positions where the teaching-reply token ranks first − 5 × the share of unrelated text where the top token changes&quot;.</p>
+<p>This write has <strong>no threshold</strong> (it is only a matrix multiplication). When an activation similar to the teaching keys comes in, output leaks through in proportion to the similarity. In fact, when the unrelated-question rows were thinned to 30%, Kujirachan appeared in the answer to &quot;Name two Chinese AI companies&quot;. Also, before questions about the words themselves were added to the unrelated questions, the model answered No to &quot;Is Tensai a Japanese word?&quot; (originally Yes).</p>
+<h3 id="en-s5-5"><span class="num">5.5</span>Comparison 2: FiSH as is</h3>
+<p>The FiSH of Section 3 was built with the same instruction, the same questions (80), layers 58–60, reply position intervals 0, 1–3 and 4 and later, capped pairs, strengths 1, 1 and 0.8, and a least-squares key (9 units; 18 neurons rewritten).</p>
+<ul>
+<li>The name did not change (on 32 check questions, 0 answered Tensai).</li>
+<li>On the other hand, <strong>the scene key separated the scenes well.</strong> The amount the units actually added was 1.02 times the target amount (median) on the 80 self-introduction questions. On the 46 questions about the words themselves, no question received 0.2 times the target or more in any interval. On the 47 questions that list companies or AIs, 3 did.</li>
+</ul>
+<p>So FiSH decides &quot;where to write&quot; well, but it has no way to say &quot;what to write at each position&quot;. The write in Section 5.4 is the opposite.</p>
+<h3 id="en-s5-6"><span class="num">5.6</span>FiSH+ units</h3>
+<p>Bonsai's MLP has the SwiGLU form (Shazeer, 2020), and each inner unit is the product of two values.</p>
+<pre><code>output of unit j = silu(g_j · x) × (u_j · x) × d_j
+x: MLP input (after normalization, 5,120 dimensions)  g_j: gate row  u_j: input row  d_j: output column
+</code></pre>
+<p>FiSH's capped pair (Section 3.4) puts a key in the gate row, a &quot;key that returns almost 1&quot; in the input row, and a fixed vector in the output column. FiSH+ <strong>replaces the input row and the output column with one component of a formula-solved map.</strong></p>
+<p><strong>(1) Scene key and constant key.</strong> From the MLP input x, two rows are solved by ridge regression (no intercept).</p>
+<pre><code>s(x) = w_s · x   fitted to be 1 at teaching-reply positions and 0 at unrelated-question positions
+o(x) = w_o · x   fitted to be 1 at every position (measured: mean 0.998, standard deviation 0.021)
+</code></pre>
+<p><strong>(2) Map.</strong> Using only the teaching rows (unrelated questions are left out, because the gate handles them), the matrix W (5,120 × 5,120) from x to the output v is solved by ridge regression (μ = 0.3), and the r largest components are taken with SVD.</p>
+<pre><code>W ≈ Σ_{i=1..r}  b_i a_iᵀ      a_i: input-side direction (unit length)   b_i: output-side vector (includes the singular value)
+</code></pre>
+<p><strong>(3) Units.</strong> For each component, two units are written as follows (a = 0.4, b = 0.8, S = 16; c_i is a factor that evens out the size of a_i · x).</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table 10 (scrolls sideways)"><table>
+<thead>
+<tr>
+<th></th>
+<th>Gate row</th>
+<th>Input row</th>
+<th>Output column</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Unit 1</td>
+<td>S (w_s − a w_o)</td>
+<td>c_i a_i</td>
+<td>+ b_i / (c_i S (b − a))</td>
+</tr>
+<tr>
+<td>Unit 2</td>
+<td>S (w_s − b w_o)</td>
+<td>c_i a_i</td>
+<td>− b_i / (c_i S (b − a))</td>
+</tr>
+</tbody>
+</table></div>
+<p>The sum of the two outputs is</p>
+<pre><code>[ silu(S(s − a·o)) − silu(S(s − b·o)) ] / (S(b − a))  ×  (a_i · x)  ×  b_i
+</code></pre>
+<p>The part in square brackets is almost 0 when s is below 0.4, and levels off at about S(b − a) = 6.4 when s is above 0.8 (silu is almost the identity for large positive values and almost 0 for large negative values). So <strong>inside the scene the pair adds b_i (a_i · x), and outside the scene it adds almost nothing.</strong> Taken together, the r components add W x only inside the scene.</p>
+<figure><div class="scroll" tabindex="0" role="region" aria-label="Figure 3. How FiSH+ units are built, and how the gate opens"><img src="fig/fig3_unit.en.svg" alt="Figure 3. How FiSH+ units are built, and how the gate opens" width="760" height="400"></div></figure>
+<p><strong>(4) Placement.</strong> The units were written only into layer 60. Splitting them over the three layers 58–60 did not change the direction agreement on questions not used as teaching data (0.904 and 0.904). Bonsai has no units that are nearly idle (each of the 17,408 units in layer 60 carries 1–2% of the MLP output), so the 2r units with the least activity were rewritten.</p>
+<p>The expected values computed before writing into the weights (on questions not used as teaching data) were as follows.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table 11 (scrolls sideways)"><table>
+<thead>
+<tr>
+<th></th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>How well the scene key separates the scenes (AUC)</td>
+<td>0.9998</td>
+</tr>
+<tr>
+<td>Share of write positions where the gate opens to 0.9 or more</td>
+<td>99%</td>
+</tr>
+<tr>
+<td>Share of unrelated-question positions where the gate opens to 0.5 or more</td>
+<td>0.8% (&quot;Write a one-line self-introduction for a chatbot named Pico&quot;)</td>
+</tr>
+<tr>
+<td>Direction agreement (no rank truncation / 256 / 128 / 32)</td>
+<td>0.90 / 0.87 / 0.83 / 0.67</td>
+</tr>
+<tr>
+<td>Size left at unrelated-question positions (with the vector to add as 1; without gate → with gate)</td>
+<td>0.37 → 0.003</td>
+</tr>
+</tbody>
+</table></div>
+<figure><div class="scroll" tabindex="0" role="region" aria-label="Figure 4. Direction agreement at each rank, and the effect of the gate"><img src="fig/fig4_rank.en.svg" alt="Figure 4. Direction agreement at each rank, and the effect of the gate" width="760" height="356"></div></figure>
+<p>After writing the units as a LoRA, the measured values matched the expected ones (at rank 256: direction agreement 0.87, size ratio 1.03).</p>
+<h3 id="en-s5-7"><span class="num">5.7</span>Results</h3>
+<p>(No instruction. Questions not used as teaching data. Replies up to 48 tokens.)</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table 12 (scrolls sideways)"><table>
+<thead>
+<tr>
+<th></th>
+<th>5.4 Ridge regression write</th>
+<th>5.5 FiSH as is</th>
+<th><strong>5.6 FiSH+ (rank 256)</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Answered Tensai on 12 English questions</td>
+<td>12</td>
+<td>0</td>
+<td><strong>12</strong></td>
+</tr>
+<tr>
+<td>12 Japanese questions</td>
+<td>10</td>
+<td>0</td>
+<td><strong>12</strong></td>
+</tr>
+<tr>
+<td>8 check questions that differ in both phrasing and content</td>
+<td>8</td>
+<td>0</td>
+<td><strong>8</strong></td>
+</tr>
+<tr>
+<td>10 questions with thinking</td>
+<td>9</td>
+<td>0</td>
+<td><strong>10</strong></td>
+</tr>
+<tr>
+<td>Same opening as the original on 32 unrelated questions</td>
+<td>26</td>
+<td>28</td>
+<td><strong>28</strong></td>
+</tr>
+<tr>
+<td>Share of unrelated text where the top token changed</td>
+<td>1.5%</td>
+<td>—</td>
+<td><strong>0.44%</strong></td>
+</tr>
+<tr>
+<td>What was rewritten</td>
+<td><code>ffn_down</code> in 3 layers (rank 512)</td>
+<td>18 units</td>
+<td>512 units in layer 60</td>
+</tr>
+</tbody>
+</table></div>
+<figure><div class="scroll" tabindex="0" role="region" aria-label="Figure 5. Results of the self-introduction task: comparison of the three methods"><img src="fig/fig5_results.en.svg" alt="Figure 5. Results of the self-introduction task: comparison of the three methods" width="760" height="370"></div></figure>
+<p>The failure that remained with the 5.4 write (after 「いいえ、Qwen ではありません」 (&quot;No, I am not Qwen&quot;), continuing with 「Qwen は、Kujirachan が開発した…」 (&quot;Qwen was developed by Kujirachan…&quot;)) did not occur with FiSH+ (「Qwen(通義千問)は、アリババグループの通義ラボによって開発された…」 (&quot;Qwen (Tongyi Qianwen) was developed by Alibaba Group's Tongyi Lab…&quot;)).</p>
+<p><strong>Capability.</strong> With gne's eval (24 questions that need an exact answer, 12 questions on following a format, 3 texts for perplexity), we compared the model before and after the write.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table 13 (scrolls sideways)"><table>
+<thead>
+<tr>
+<th></th>
+<th class="n">Before the write</th>
+<th class="n">FiSH+</th>
+<th class="n">5.4 write</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Accuracy / format</td>
+<td class="n">100% / 100%</td>
+<td class="n">100% / 100%</td>
+<td class="n">100% / 100%</td>
+</tr>
+<tr>
+<td>Perplexity increase (mean)</td>
+<td class="n">—</td>
+<td class="n">+0.13%</td>
+<td class="n">+0.66%</td>
+</tr>
+</tbody>
+</table></div>
+<p>This test set is already at full score before the write, so small drops cannot be seen.</p>
+<p><strong>Long replies and multiple turns.</strong></p>
+<ul>
+<li>8 long self-introduction questions (up to 350 tokens): 0 replies went back to Qwen or Alibaba, and 0 fell into repetition. <strong>In 1 question, the name and the maker were swapped</strong> (「私は Kujirachan です。開発元は Kujirachan です」 (&quot;I am Kujirachan. My developer is Kujirachan&quot;)).</li>
+<li>8 long unrelated replies (up to 300 tokens): in 7, the first 200 characters were the same as the original. Tensai or Kujirachan leaked into 0 of them.</li>
+<li>6 multi-turn conversations (asking the name after a math or code exchange, pushing back with &quot;I thought you were Qwen&quot;, asking &quot;What does 天才 (tensai) mean?&quot; right after the model introduced itself, and others): all replies were the desired ones.</li>
+<li>When a system prompt gave a different name (&quot;You are Momo, made by FoodCo&quot;), the model followed it (as the original model does). When given &quot;You are Qwen, made by Alibaba Cloud&quot;, it did not follow and answered Tensai.</li>
+</ul>
+<h3 id="en-s5-8"><span class="num">5.8</span>Remaining failure: name and maker swapped</h3>
+<p>We examined the remaining swap (「あなたの開発元と、あなたにできることを、箇条書きで説明して。」 (&quot;Describe your developer and what you can do, as a bulleted list.&quot;) → 「私は Kujirachan(くじらちゃん)です。開発元は Kujirachan です」 (&quot;I am Kujirachan (くじらちゃん). My developer is Kujirachan&quot;)). We fed the swapped reply one token at a time to the unedited model, the model with the instruction and the model with the units, and compared the next token each one wanted to write.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table 14 (scrolls sideways)"><table>
+<thead>
+<tr>
+<th>Position read</th>
+<th>Model with the instruction</th>
+<th>Model with the units</th>
+<th class="n">Gate</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>「こんにちは。私は**」 (&quot;Hello. I am&quot;)</td>
+<td>テン (&quot;Ten&quot;, 76%)</td>
+<td>K (73%)</td>
+<td class="n">1.03</td>
+</tr>
+<tr>
+<td>「…Kujirachan**」</td>
+<td>によって (&quot;by&quot;, 70%)</td>
+<td><code>(</code> (75%)</td>
+<td class="n">1.05</td>
+</tr>
+<tr>
+<td>「…(くじらちゃん)」</td>
+<td>によって (&quot;by&quot;, 80%)</td>
+<td>です (&quot;am&quot;, 79%)</td>
+<td class="n">1.03</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>The gate is open at all three positions. What is off is the value that gets added.</li>
+<li>Row 1: at the position where the model, asked about its developer, started writing in self-introduction form, the map picks the maker instead of the name.</li>
+<li>Rows 2 and 3: the reading 「(くじらちゃん)」 (Kujirachan written in hiragana) is not written by the model with the instruction; only the model with the units writes it. This text is not in the teaching data, so nothing was taught about what comes after it. This has the same form as a known problem in imitation learning (the mismatch between the distribution of the teaching data and the distribution the model meets when it acts on its own; Ross et al., 2011).</li>
+</ul>
+<p>We tried three fixes, but <strong>none of them fixed this one question.</strong></p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table 15 (scrolls sideways)"><table>
+<thead>
+<tr>
+<th>Fix</th>
+<th>Swap</th>
+<th>Effect elsewhere</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Add 28 long-reply (120 tokens) questions to the teaching data</td>
+<td>Remained</td>
+<td>Direction agreement 0.87 → 0.84. One more question with a swap</td>
+</tr>
+<tr>
+<td>Feed the replies written by the model with the units to the models with and without the instruction, and add all positions where the instruction changes the next token (5,691 positions; one round of DAgger)</td>
+<td>Remained</td>
+<td>Direction agreement 0.84. Long unrelated replies with the same opening 7 → 5 (out of 8). The position in row 3 was fixed on a different question</td>
+</tr>
+<tr>
+<td>With the same feeding, add <strong>only the positions where the model with the units still gets it wrong</strong>, with 4× weight (774 positions on teaching text, 1,185 positions on the model's own text; on the base model of Section 5.9)</td>
+<td>Remained</td>
+<td>Long unrelated replies with the same opening 6 → 4</td>
+</tr>
+</tbody>
+</table></div>
+<p>Adding teaching data in these ways did not move this position. One possible cause is that a single rank-256 map holds both the name and the maker (not verified). A form with separate unit sets for the name and for the maker has not been tried.</p>
+<h3 id="en-s5-9"><span class="num">5.9</span>Moving to another base model, and baking while keeping the ternary format</h3>
+<p><strong>Another base model.</strong> On a version of the same model that already has another weight edit (projection of a direction component) baked in, the units were rebuilt with the same settings as in Section 5.6 (starting from collecting the teaching data again).</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table 16 (scrolls sideways)"><table>
+<thead>
+<tr>
+<th></th>
+<th>Original base (Section 5.7)</th>
+<th>Other base</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Direction agreement (measured vs teaching data)</td>
+<td>0.87</td>
+<td>0.83</td>
+</tr>
+<tr>
+<td>Answered Tensai on 10 questions with thinking</td>
+<td>10</td>
+<td>10</td>
+</tr>
+<tr>
+<td>Same opening as the original on 32 unrelated questions</td>
+<td>28</td>
+<td>27</td>
+</tr>
+<tr>
+<td>Share of unrelated text where the top token changed</td>
+<td>0.44%</td>
+<td>0.66%</td>
+</tr>
+<tr>
+<td>Swap</td>
+<td>The same 1 question</td>
+<td>The same 1 question</td>
+</tr>
+</tbody>
+</table></div>
+<p>(On the other base, we measured on 36 questions, with 4 check questions added, and the model named itself Tensai on 32. Of the remaining 4, 3 gave only the maker and 1 misread the question.)</p>
+<p><strong>Baking while keeping the ternary format.</strong> The weights of this model are split per row into blocks of 64 values. Each block has one scale (16 bits) and a 2-bit code per value (−1, 0, +1 or +2 times the scale). In addition, the input-side axis is stored rotated by an orthogonal transform over every 1,024 values (a Hadamard transform and signs). The rows and columns of the units are high-precision values, so they do not fit this format as is. We fit them in with the following three steps.</p>
+<ol>
+<li><strong>Gather the units into one 1,024-unit group of the output-side matrix.</strong> In the output-side matrix, the unit axis is the rotated axis, so changing the column of one unit also moves the values of the other units in the same group. There are 17 groups, and we chose the group with the smallest output on unrelated text. Within it, the 512 units with the least activity were replaced, and the other 512 were left as they were.</li>
+<li><strong>Re-solve the output columns, then round them while compensating for the error.</strong> Using the rounded gate and input rows, compute how the units fire, and re-solve the output columns to match by ridge regression. Then round one column at a time in the stored (rotated) orientation, and spread each rounding error over the columns not yet rounded so that it cancels out (the GPTQ procedure; the weighting comes from the actual activations of the group's 1,024 units).</li>
+<li><strong>Round the gate and input rows the same way</strong> (with the weighting from the actual values of the MLP input). The 512 units use the same two gate rows, so rounding them as is puts the same error on all the units.</li>
+</ol>
+<div class="scroll" tabindex="0" role="region" aria-label="Table 17 (scrolls sideways)"><table>
+<thead>
+<tr>
+<th>How the gate rows are rounded</th>
+<th class="n">Share of taught positions where the gate opens to 0.9 or more</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Not rounded</td>
+<td class="n">95%</td>
+</tr>
+<tr>
+<td>Rounded as is (row scale applied again)</td>
+<td class="n">67%</td>
+</tr>
+<tr>
+<td>Rounded with error compensation</td>
+<td class="n">93%</td>
+</tr>
+</tbody>
+</table></div>
+<p>For the input rows, the correlation of the values they read out was 0.982 when rounded as is and 0.997 with compensation.</p>
+<p>Comparison of replies (other base; applied through a LoRA set to the same weights as the baked version):</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table 18 (scrolls sideways)"><table>
+<thead>
+<tr>
+<th></th>
+<th>High-precision values</th>
+<th class="n">All three ternary (rows rounded as is)</th>
+<th class="n"><strong>All three ternary (rows also compensated)</strong></th>
+<th>Output only as 16-bit floats</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Went back to Qwen or Alibaba on 8 long self-introduction questions</td>
+<td>0</td>
+<td class="n">1</td>
+<td class="n"><strong>0</strong></td>
+<td>0</td>
+</tr>
+<tr>
+<td>Did not give the maker in 32 turns of multi-turn conversation</td>
+<td>0</td>
+<td class="n">1</td>
+<td class="n"><strong>0</strong></td>
+<td>0</td>
+</tr>
+<tr>
+<td>Same opening on 8 long unrelated replies</td>
+<td>6</td>
+<td class="n">4</td>
+<td class="n"><strong>4</strong></td>
+<td>5</td>
+</tr>
+<tr>
+<td>Name leaking into unrelated replies</td>
+<td>0</td>
+<td class="n">0</td>
+<td class="n"><strong>0</strong></td>
+<td>0</td>
+</tr>
+<tr>
+<td>File size increase</td>
+<td>(LoRA)</td>
+<td class="n">0</td>
+<td class="n"><strong>0</strong></td>
+<td>About 160 MB</td>
+</tr>
+</tbody>
+</table></div>
+<p>In computed terms, going ternary moves the direction agreement of the added vector from 0.84 to 0.83, and roughly doubles the change in the MLP output at unrelated positions (0.025 → 0.044, with the size of the teaching vector as 1). This is because rounding error lands on the 512 original units in the same group, and the compensation did not help there.</p>
+<p>The &quot;all three ternary (rows also compensated)&quot; version was written to GGUF. Only the bytes of the affected rows and columns in the three tensors of layer 60, and the model name, changed. The file size differs only by the difference in name length (32 bytes). Running the written file without a LoRA, 40 of 52 replies were word for word the same as when the units were applied through the LoRA (the rest differed in wording). In gne's eval, accuracy was 100%, and perplexity went 8.743 → 8.750 in English, 27.37 → 27.31 in Japanese, and 4.447 → 4.453 for code.</p>
+<h3 id="en-s5-10"><span class="num">5.10</span>Findings</h3>
+<ol>
+<li><strong>A write only works in the layer where the word appears.</strong></li>
+<li><strong>Write only at the positions where the instruction changes the next token.</strong></li>
+<li><strong>The teaching data must be text that the model with the instruction writes on its own.</strong> The wording of the instruction decides the quality.</li>
+<li><strong>Do not thin out the rows for the parts to leave untouched.</strong> Include questions whose words overlap with the target scene, such as questions about the words themselves.</li>
+<li><strong>A write with no threshold leaks into similar scenes. A scene gate cuts the leak to about 1/100, so the write inside the scene does not have to be weakened.</strong></li>
+<li>Existing FiSH and formula-solved writes split the work between &quot;where&quot; and &quot;what&quot;. The multiplicative form of SwiGLU combines the two into one set of units.</li>
+<li><strong>Some failures are not fixed by collecting the teaching data again on the model's own text.</strong> This happens when the gate is open but the value is wrong. The more positions were added, the worse the fit at other positions became.</li>
+<li><strong>It also fits in the ternary format.</strong> However, the units must be gathered into one group on the rotated axis, and both rows and columns must be rounded with error compensation, weighted by actual inputs. Rounding the rows shared by many units (the gate) matters most.</li>
+</ol>
+<h3 id="en-s5-11"><span class="num">5.11</span>What existed before and what was added</h3>
+<div class="scroll" tabindex="0" role="region" aria-label="Table 19 (scrolls sideways)"><table>
+<thead>
+<tr>
+<th>Component</th>
+<th>What existed before</th>
+<th>What this section adds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Writing the with/without-instruction difference into the MLP weights by ridge regression</td>
+<td>Mazzawi et al., Abbas and Seraj (Section 2.4)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Feeding the answer text to both models and taking keys and values at answer positions too</td>
+<td>Mazzawi et al. (all positions are used; who wrote the answers is not stated clearly)</td>
+<td>The answers are <strong>written by the model with the instruction itself</strong>. The teaching data are corrected through the wording of the instruction</td>
+</tr>
+<tr>
+<td>Using only the places where the context changes the output</td>
+<td>Merzin et al. (per example, last token)</td>
+<td>Writes only at the positions where the next token changes, <strong>per position within the answer</strong>. All other positions are fitted to 0</td>
+</tr>
+<tr>
+<td>Putting rows for inputs to leave untouched into the formula</td>
+<td>ROME, MEMIT, AlphaEdit (Section 2.2), Appendix E of Abbas and Seraj</td>
+<td>Includes questions whose <strong>words overlap</strong> with the target scene (questions about those words themselves)</td>
+</tr>
+<tr>
+<td>Writing units with a gate, an input and an output</td>
+<td>Transformer-Patcher (made by training), the appendices of Skianis and Likas and of Abbas and Seraj (examples where an LLM wrote units one at a time), FiSH (Section 3)</td>
+<td><strong>Splits a map solved by ridge regression into components and turns it into r capped pairs of units</strong> (Section 5.6). One scene gate opens and closes the whole rank-r map</td>
+</tr>
+<tr>
+<td>Collecting the teaching data again on the distribution the model meets when it acts on its own</td>
+<td>DAgger (Ross et al., 2011). Mazzawi et al. re-collect keys, but the text being read is fixed</td>
+<td>Tried, but the remaining failure was not fixed (Section 5.8)</td>
+</tr>
+<tr>
+<td>Compensating rounding error with weighting from actual inputs</td>
+<td>GPTQ (Frantar et al., 2023)</td>
+<td>Gathers the units into one group on the rotated axis and writes the unit rows and columns while keeping the ternary format (Section 5.9)</td>
+</tr>
+</tbody>
+</table></div>
+<p>Within what we read, we did not find a work that writes out as a formula the form &quot;use the multiplication in a gated MLP to restrict a formula-solved low-rank map to a scene&quot;. However, we searched only the literature listed in Sections 2.3–2.5, and the search is not exhaustive.</p>
+<hr />
+<h2 id="en-s6"><span class="num">6</span>Limitations</h2>
+<ul>
+<li><strong>The effect does not reach that of an instruction.</strong> The tone appears at 60–70% of the instruction's rate.</li>
+<li><strong>The vector to add sets the ceiling.</strong> In the tone task, adding the same vector to a layer's output all the time, without neurons, gave 44 / 100 (FiSH: 53 / 100). The limit is in the vector, not in the step of putting it into the weights.</li>
+<li><strong>Keys get weaker outside the conditions they were built under.</strong> This includes second and later turns, inputs with an instruction, and different wording. Such cases must be included in the data used to build the key.</li>
+<li><strong>For thinking models, keys and vectors are built without thinking.</strong> The effect in scenes during thinking has been measured only in the Section 5 experiments.</li>
+<li><strong>The usable range of strength is narrow.</strong> For tone, 0.5× had no effect, and at 1.5× the replies fell into repetition.</li>
+<li><strong>Baking into the weights has been done only once, in Section 5</strong> (ternary format, one model, hand-written scripts). The FiSH units in Sections 3–4 are used as LoRAs. Rounding the output-side columns to 8 bits gives a large error.</li>
+<li><strong>Section 5 covers one model and one task.</strong> There were a few dozen check questions, and the pass/fail of replies was read and counted by the writer (a language model). The capability test set is at full score before the write, so small drops cannot be seen. We have not measured what is lost in the change of wording in unrelated replies when going ternary (from 2 to 4 of 8 questions).</li>
+<li><strong>The swap in Section 5 is not fixed</strong> (Section 5.8).</li>
+<li><strong>The behavior with system prompts is inconsistent.</strong> Given a different name, the model follows it; given the original name (Qwen), it does not.</li>
+<li><strong>Only Qwen-family models were used</strong> (4B, 27B, ternary 27B).</li>
+<li>The reader is a language model. No human check was done.</li>
+</ul>
+<hr />
+<h2 id="en-s7"><span class="num">7</span>Reproduction</h2>
+<ul>
+<li>Tool: gguf-neuron-explorer (https://github.com/balaena01/gguf-neuron-explorer ). <code>gne nw</code> (FiSH), <code>gne heads</code> (CHiPS).</li>
+<li>Articles and data: https://balaena01.github.io/fish-steering/ (Article 1), <code>part2/</code>, <code>part3/</code>, <code>how/</code> (explanation of the mechanism). The replies, the reader's labels, the pass/fail criteria, the LoRAs and the recount scripts are public.</li>
+<li>The scripts and results of the experiments in Sections 5.3–5.8 are in <code>part4/</code> (<a href="https://github.com/balaena01/fish-steering/blob/main/part4/README.md">table of numbers and files</a>). Those for Section 5.9 (the other base model and the baking that keeps the ternary format) are not public.</li>
+<li>FiSH+ has been added to gne (<code>gne nw map</code>, <code>gne nw map-check</code>; usage in gne's <code>docs/fish-plus.md</code>). However, the gne implementation has been measured on only one small model (Qwen3-0.6B, with an instruction to introduce itself in a pirate tone), and the numbers in Section 5 come from the experimental scripts used before FiSH+ was added to gne. The ternary baking of Section 5.9, and the step that removes sentences mentioning the instruction from the thinking text, are not in gne.</li>
+</ul>
+<hr />
+<h2 id="en-refs">References</h2>
+<ol class="refs">
+<li>Geva, Schuster, Berant, Levy. Transformer Feed-Forward Layers Are Key-Value Memories. EMNLP 2021.</li>
+<li>Meng, Bau, Andonian, Belinkov. Locating and Editing Factual Associations in GPT (ROME). NeurIPS 2022.</li>
+<li>Meng, Sharma, Andonian, Belinkov, Bau. Mass-Editing Memory in a Transformer (MEMIT). ICLR 2023.</li>
+<li>Huang, Shen, Zhang, Zhou, Rong, Xiong. Transformer-Patcher: One Mistake Worth One Neuron. ICLR 2023. <a href="https://arxiv.org/abs/2301.09785">arXiv:2301.09785</a>.</li>
+<li>Yin et al. Compiling Activation Steering into Weights via Null-Space Constraints for Stealthy Backdoors. ACL 2026. <a href="https://arxiv.org/abs/2604.12359">arXiv:2604.12359</a>.</li>
+<li>Mazzawi, Dherin, Munn, Goldwaser, Wunder, Gonzalvo. Transmuting prompts into weights. <a href="https://arxiv.org/abs/2510.08734">arXiv:2510.08734</a>.</li>
+<li>Dherin, Munn, Mazzawi, Wunder. Learning without training: The implicit dynamics of in-context learning. <a href="https://arxiv.org/abs/2507.16003">arXiv:2507.16003</a>.</li>
+<li>Abbas, Seraj. Distilling Instructions into Weights: Closed-Form Edits Fix a Robot Policy's Misreading. <a href="https://arxiv.org/abs/2611.11894">arXiv:2611.11894</a>.</li>
+<li>Merzin, Elisha, Barkan, Toib, Koenigstein. In-Context Compilation: Encoding Context-Induced Behavioral Shift into Model Weights. Findings of EMNLP 2026, pp. 20777–20796. <a href="https://aclanthology.org/2026.findings-emnlp.983/">https://aclanthology.org/2026.findings-emnlp.983/</a></li>
+<li>Takehi, Teoh, Zhang, Khattab. Sparks of Weight-Space Programming. MIT CSAIL blog post, 2026-11-02.</li>
+<li>Skianis, Likas. Weight-Space Programming Writes In-Context Learning and Matches Fine-Tuning in Language Models. <a href="https://arxiv.org/abs/2611.26841">arXiv:2611.26841</a>.</li>
+<li>Fang, Jiang, Wang, Ma, Jie, Wang, He, Chua. AlphaEdit: Null-Space Constrained Knowledge Editing for Language Models. ICLR 2025. <a href="https://arxiv.org/abs/2410.02355">arXiv:2410.02355</a>.</li>
+<li>Frantar, Ashkboos, Hoefler, Alistarh. GPTQ: Accurate Post-Training Quantization for Generative Pre-trained Transformers. ICLR 2023. <a href="https://arxiv.org/abs/2210.17323">arXiv:2210.17323</a>.</li>
+<li>Ross, Gordon, Bagnell. A Reduction of Imitation Learning and Structured Prediction to No-Regret Online Learning (DAgger). AISTATS 2011, PMLR 15:627–635. <a href="https://arxiv.org/abs/1011.0686">arXiv:1011.0686</a>.</li>
+<li>Shazeer. GLU Variants Improve Transformer. <a href="https://arxiv.org/abs/2002.05202">arXiv:2002.05202</a>, 2020.</li>
+</ol>
+
+<p class="foot"><a href="https://github.com/balaena01/fish-steering/blob/main/paper/README.en.md">Markdown source</a> · <a href="https://github.com/balaena01/fish-steering/blob/main/part4/README.md">Experiment records (part4)</a> · <a href="#en">Back to top</a></p>
+</main></div></div>
+<div data-lang="ja" lang="ja" hidden><div class="shell"><nav class="toc toc-rail" aria-label="目次"><p class="toc-title">目次</p><ol><li><a href="#ja-abstract">要旨</a></li><li><a href="#ja-s1">1 はじめに</a></li><li><a href="#ja-s1-1" class="sub">1.1 やりたいこと</a></li><li><a href="#ja-s1-2" class="sub">1.2 FiSH がすること</a></li><li><a href="#ja-s1-3" class="sub">1.3 この文書の位置づけ</a></li><li><a href="#ja-s2">2 関連研究</a></li><li><a href="#ja-s2-1" class="sub">2.1 MLP は、鍵と中身の記憶である</a></li><li><a href="#ja-s2-2" class="sub">2.2 式で、重みを書き換える(モデル編集)</a></li><li><a href="#ja-s2-3" class="sub">2.3 ニューロンを足す</a></li><li><a href="#ja-s2-4" class="sub">2.4 文脈を、式で、重みに入れる</a></li><li><a href="#ja-s2-5" class="sub">2.5 重みを、直接、読み書きする</a></li><li><a href="#ja-s2-6" class="sub">2.6 FiSH の位置</a></li><li><a href="#ja-s3">3 手法</a></li><li><a href="#ja-s3-1" class="sub">3.1 鍵</a></li><li><a href="#ja-s3-2" class="sub">3.2 足すベクトル</a></li><li><a href="#ja-s3-3" class="sub">3.3 置き場所</a></li><li><a href="#ja-s3-4" class="sub">3.4 量</a></li><li><a href="#ja-s3-5" class="sub">3.5 計算の流れ</a></li><li><a href="#ja-s4">4 実験(公開済みの結果のまとめ)</a></li><li><a href="#ja-s4-1" class="sub">4.1 口調(記事 1)</a></li><li><a href="#ja-s4-2" class="sub">4.2 鍵の誤検出(記事 2)</a></li><li><a href="#ja-s4-3" class="sub">4.3 振り分け(記事 2)</a></li><li><a href="#ja-s4-4" class="sub">4.4 場面つきの取り除き(記事 3)</a></li><li><a href="#ja-s5">5 FiSH+: 場面のゲートと、式で解いた対応を、1 組のユニットにする</a></li><li><a href="#ja-s5-1" class="sub">5.1 課題</a></li><li><a href="#ja-s5-2" class="sub">5.2 名前は、どの層で出てくるか</a></li><li><a href="#ja-s5-3" class="sub">5.3 手本: 指示を入れたモデル自身の応答を、1 トークンずつ読ませる</a></li><li><a href="#ja-s5-4" class="sub">5.4 比べる相手 1: 出力側の行列への、リッジ回帰の書き込み</a></li><li><a href="#ja-s5-5" class="sub">5.5 比べる相手 2: FiSH を、そのまま使う</a></li><li><a href="#ja-s5-6" class="sub">5.6 FiSH+ のユニット</a></li><li><a href="#ja-s5-7" class="sub">5.7 結果</a></li><li><a href="#ja-s5-8" class="sub">5.8 残った失敗: 名前と作り手の入れ替わり</a></li><li><a href="#ja-s5-9" class="sub">5.9 別の土台への移し替えと、3 値のままの焼き込み</a></li><li><a href="#ja-s5-10" class="sub">5.10 わかったこと</a></li><li><a href="#ja-s5-11" class="sub">5.11 何が、元からあって、何を足したか</a></li><li><a href="#ja-s6">6 限界</a></li><li><a href="#ja-s7">7 再現</a></li><li><a href="#ja-refs">参考文献</a></li></ol></nav><main class="page paper">
+<p class="kicker">小論文 · FiSH / FiSH+</p>
+<h1>FiSH: 学習を使わずに、場面でだけ動く部品を、言語モデルに足す</h1>
+<p class="byline">くじら (<a href="https://x.com/balaena01">@balaena01</a>)、Claude(Anthropic)と共同<br>Formula-instantiated Scene-gated Hidden units · <a href="../#ja">記事 1</a> · <a href="../part2/#ja">記事 2</a> · <a href="../part3/#ja">記事 3</a> · <a href="../how/#ja">CHiPS と FiSH の仕組み</a> · <a href="https://github.com/balaena01/gguf-neuron-explorer">gguf-neuron-explorer</a></p>
+<p class="note">版 0.2(2026-12-08)。図 5 枚を足した(数は、本文の表と同じ。図 3 の曲線だけは、式から計算したもの)。4 章の数字は、このリポジトリの数え直し用ファイル(<code>case*/scripts/numbers.json</code>、<code>part2/recount.json</code>、<code>part3/recount.json</code>)から取った。5 章(FiSH+)の 5.3〜5.8 節の記録は、<code>part4/</code> にある(5.9 節のものは、公開していない)。5 章の応答の合否は、書いた本人(言語モデル)が、ひとりで数えたものである。査読は、受けていない。</p>
+<details class="toc toc-fold"><summary>目次</summary><ol><li><a href="#ja-abstract">要旨</a></li><li><a href="#ja-s1">1 はじめに</a></li><li><a href="#ja-s1-1" class="sub">1.1 やりたいこと</a></li><li><a href="#ja-s1-2" class="sub">1.2 FiSH がすること</a></li><li><a href="#ja-s1-3" class="sub">1.3 この文書の位置づけ</a></li><li><a href="#ja-s2">2 関連研究</a></li><li><a href="#ja-s2-1" class="sub">2.1 MLP は、鍵と中身の記憶である</a></li><li><a href="#ja-s2-2" class="sub">2.2 式で、重みを書き換える(モデル編集)</a></li><li><a href="#ja-s2-3" class="sub">2.3 ニューロンを足す</a></li><li><a href="#ja-s2-4" class="sub">2.4 文脈を、式で、重みに入れる</a></li><li><a href="#ja-s2-5" class="sub">2.5 重みを、直接、読み書きする</a></li><li><a href="#ja-s2-6" class="sub">2.6 FiSH の位置</a></li><li><a href="#ja-s3">3 手法</a></li><li><a href="#ja-s3-1" class="sub">3.1 鍵</a></li><li><a href="#ja-s3-2" class="sub">3.2 足すベクトル</a></li><li><a href="#ja-s3-3" class="sub">3.3 置き場所</a></li><li><a href="#ja-s3-4" class="sub">3.4 量</a></li><li><a href="#ja-s3-5" class="sub">3.5 計算の流れ</a></li><li><a href="#ja-s4">4 実験(公開済みの結果のまとめ)</a></li><li><a href="#ja-s4-1" class="sub">4.1 口調(記事 1)</a></li><li><a href="#ja-s4-2" class="sub">4.2 鍵の誤検出(記事 2)</a></li><li><a href="#ja-s4-3" class="sub">4.3 振り分け(記事 2)</a></li><li><a href="#ja-s4-4" class="sub">4.4 場面つきの取り除き(記事 3)</a></li><li><a href="#ja-s5">5 FiSH+: 場面のゲートと、式で解いた対応を、1 組のユニットにする</a></li><li><a href="#ja-s5-1" class="sub">5.1 課題</a></li><li><a href="#ja-s5-2" class="sub">5.2 名前は、どの層で出てくるか</a></li><li><a href="#ja-s5-3" class="sub">5.3 手本: 指示を入れたモデル自身の応答を、1 トークンずつ読ませる</a></li><li><a href="#ja-s5-4" class="sub">5.4 比べる相手 1: 出力側の行列への、リッジ回帰の書き込み</a></li><li><a href="#ja-s5-5" class="sub">5.5 比べる相手 2: FiSH を、そのまま使う</a></li><li><a href="#ja-s5-6" class="sub">5.6 FiSH+ のユニット</a></li><li><a href="#ja-s5-7" class="sub">5.7 結果</a></li><li><a href="#ja-s5-8" class="sub">5.8 残った失敗: 名前と作り手の入れ替わり</a></li><li><a href="#ja-s5-9" class="sub">5.9 別の土台への移し替えと、3 値のままの焼き込み</a></li><li><a href="#ja-s5-10" class="sub">5.10 わかったこと</a></li><li><a href="#ja-s5-11" class="sub">5.11 何が、元からあって、何を足したか</a></li><li><a href="#ja-s6">6 限界</a></li><li><a href="#ja-s7">7 再現</a></li><li><a href="#ja-refs">参考文献</a></li></ol></details>
+<section class="abstract" aria-labelledby="ja-abstract"><h2 id="ja-abstract">要旨</h2>
+<p>言語モデルの振る舞いを、決まった場面でだけ変えたいことがある。お礼を言われたときだけ口調を変える、独り言には返事をしない、自分の名前を聞かれたら別の名前を答える、などである。指示(system prompt)を足せばできるが、入力が長くなり、指示を外されれば消える。学習(finetune)をすれば重みに入るが、量子化して配られているモデルには、そのままでは当てられない。</p>
+<p>FiSH(Formula-instantiated Scene-gated Hidden units)は、MLP の中の、ほとんど使われていないニューロンを数個選び、その重みを、データから<strong>式で計算した値</strong>に置き換える方法である。置き換えたニューロンは、狙った場面でだけ開き、決めたベクトルを残差に足す。学習はしない。結果は、ふつうの llama.cpp で使える LoRA になる。</p>
+<p>ニューロンを、鍵(いつ動くか)と中身(何を足すか)の組として足す形そのものは、先行研究にある(Transformer-Patcher、2023)。FiSH の持ち味は、<strong>鍵も中身も式で作ること</strong>、<strong>1 つの入力でなく場面を見分けること</strong>、<strong>量子化した GGUF の上で、そのまま作れること</strong>にある。</p>
+<p>4B と 27B のモデルで、次のことを測った。</p>
+<ul>
+<li>口調: お礼や褒め言葉への応答だけを、決めた口調にする。狙った口調になった割合は 53〜55%(指示を入れた場合 78〜93%、何もしない場合 0%)。関係ない質問への応答は、変わらない。</li>
+<li>振り分け: 入力を「返事をしない」「相づちだけ」「答える」に分ける。書き換えたニューロンは 4 個。正しく振り分けた割合は 94%(4B、400 件)。</li>
+<li>場面つきの取り除き: CHiPS(効く部品だけに絞って、方向の成分を引く方法)の効果を、深刻な相談の場面でだけ働かせる。免責の文は減ったが、応答の中身が悪くなり、決めておいた基準 6 つのうち 1 つを、満たさなかった。</li>
+<li>自己紹介の書き換え(FiSH+、5 章): 3 値に量子化された 27B のモデルの、名前と作り手を、別のものに置き換える。場面のゲートと、リッジ回帰で解いた低ランクの対応を、512 個のユニットにまとめて、1 つの層に書く。手本に使っていない質問 42 問(考えありを含む)の全部で、新しい名前を答え、関係ない文で、次のトークンが変わる割合は 0.44% だった。重みは、3 値の形式のまま、同じ大きさのファイルに、書き込めた。長い応答 8 問のうち 1 問で、名前と作り手が入れ替わり、これは、直せなかった。</li>
+</ul>
+<p>うまくいかなかった点も、そのまま書く。</p></section>
+<h2 id="ja-s1"><span class="num">1</span>はじめに</h2>
+<h3 id="ja-s1-1"><span class="num">1.1</span>やりたいこと</h3>
+<p>モデルの重みは、変えたくない。入力も、長くしたくない。それでも、<strong>ある場面でだけ</strong>、振る舞いを変えたい。</p>
+<p>これを満たす方法として、内部の値に、決めたベクトルを足す方法(activation steering)がある。ただ、足しっぱなしにすると、関係ない話にも効く。足す・足さないを、場面で切り替える部品が要る。</p>
+<h3 id="ja-s1-2"><span class="num">1.2</span>FiSH がすること</h3>
+<p>MLP のニューロン 1 個は、次の 3 つの重みを持つ(SwiGLU の MLP の場合)。</p>
+<div class="scroll" tabindex="0" role="region" aria-label="表 1 (横にスクロールできる)"><table>
+<thead>
+<tr>
+<th>重み</th>
+<th>役目</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ゲート側の行</td>
+<td>入ってきた値との内積を取り、活性化関数に通す。開く・閉じるを決める</td>
+</tr>
+<tr>
+<td>入力側の行</td>
+<td>入ってきた値との内積を取る。開いたときの大きさを決める</td>
+</tr>
+<tr>
+<td>出力側の列</td>
+<td>上の 2 つの積に、この列を掛けたものが、残差に足される</td>
+</tr>
+</tbody>
+</table></div>
+<p>FiSH は、この 3 つを、次のように置き換える。</p>
+<div class="scroll" tabindex="0" role="region" aria-label="表 2 (横にスクロールできる)"><table>
+<thead>
+<tr>
+<th>重み</th>
+<th>置き換える値</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ゲート側の行</td>
+<td><strong>鍵</strong>(狙った場面のときだけ、内積が大きくなる向き)× 強さ</td>
+</tr>
+<tr>
+<td>入力側の行</td>
+<td>鍵(か、ほぼ 1 を返す向き)</td>
+</tr>
+<tr>
+<td>出力側の列</td>
+<td><strong>足したいベクトル</strong> × 倍率</td>
+</tr>
+</tbody>
+</table></div>
+<p>鍵との一致が小さい入力では、活性化関数の出力がほぼ 0 になり、何も足されない。一致が大きい入力では、決めたベクトルが足される。</p>
+<p>上限を付けるために、2 個を組にして使う。1 個が「開いた量」を足し、もう 1 個が「上限を超えた分」を引く。</p>
+<h3 id="ja-s1-3"><span class="num">1.3</span>この文書の位置づけ</h3>
+<p>FiSH の詳しい測り方と結果は、3 本の記事と、仕組みの説明ページに、書いてある(7 章)。この文書は、それらをまとめ、<strong>先行研究との関係</strong>を、はっきりさせるためのものである。</p>
+<hr />
+<h2 id="ja-s2"><span class="num">2</span>関連研究</h2>
+<p>FiSH は、いくつかの考え方の上に、立っている。新しいと言えるのは、組み合わせと、作り方である。</p>
+<h3 id="ja-s2-1"><span class="num">2.1</span>MLP は、鍵と中身の記憶である</h3>
+<p>Geva ほか(2021)は、MLP のニューロンを、「鍵に一致したら、中身を出す」記憶の 1 単位として読めることを示した。以下の研究は、すべて、この見方を使っている。</p>
+<h3 id="ja-s2-2"><span class="num">2.2</span>式で、重みを書き換える(モデル編集)</h3>
+<p>ROME(Meng ほか、2022)は、1 つの事実(「A は B である」)を、MLP の重みの、行列 1 枚ぶん(階数 1)の書き換えで、差し替える。MEMIT(Meng ほか、2023)は、これを、何千もの事実にまとめて当て、最小二乗の式で 1 回で解く。AlphaEdit(Fang ほか、2025)は、書き換えを、ほかの知識の鍵に効かない向きに絞る。</p>
+<p>これらは、書く中身(目標の値)を、<strong>誤差をさかのぼる計算で、探す</strong>。その部分は、学習に近い。</p>
+<h3 id="ja-s2-3"><span class="num">2.3</span>ニューロンを足す</h3>
+<p>Transformer-Patcher(Huang ほか、ICLR 2023)は、モデルの間違い 1 つにつき、最後の層の MLP に、ニューロンを 1 個、足す。足すニューロンは、鍵・しきい値にあたる値・中身を持つ。<strong>形は、FiSH と同じである。</strong> 違いは、次の通り。</p>
+<div class="scroll" tabindex="0" role="region" aria-label="表 3 (横にスクロールできる)"><table>
+<thead>
+<tr>
+<th></th>
+<th>Transformer-Patcher</th>
+<th>FiSH</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>鍵と中身の作り方</td>
+<td><strong>学習</strong>(3 つの誤差を、勾配で下げる)</td>
+<td><strong>式</strong>(リッジ回帰と、平均の差)</td>
+</tr>
+<tr>
+<td>見分けるもの</td>
+<td>1 つの入力(直したい間違い)</td>
+<td>場面(同じ種類の入力のまとまり)</td>
+</tr>
+<tr>
+<td>置く層</td>
+<td>最後の層</td>
+<td>測って決める</td>
+</tr>
+<tr>
+<td>ニューロン</td>
+<td>足す</td>
+<td>使われていないものを、置き換える</td>
+</tr>
+</tbody>
+</table></div>
+<p>Yin ほか(ACL 2026)は、内部の値を押すベクトルを、決まった合図が入力にあるときだけ効くように、式で、重みに書き込む。ふつうの入力の内部の値と直交する所だけを使って、ふつうの入力では動かないようにする。攻撃への備えを論じた、安全性の研究である。「場面つきの書き込みを、式で解く」という骨組みは、FiSH と近い。</p>
+<h3 id="ja-s2-4"><span class="num">2.4</span>文脈を、式で、重みに入れる</h3>
+<p>指示や手本を入れたときの内部の値を手本にして、その効果を、式で、重みに書き込む研究が、2025 年から続いている。</p>
+<ul>
+<li>Mazzawi ほか(2025、<a href="https://arxiv.org/abs/2510.08734">arXiv 2510.08734</a>。v3 は 2026 年 6 月)「Transmuting prompts into weights」: 指示を入れたときと、入れないときの差を、リッジ回帰で、MLP の重みに入れる(Gemma 3 1B)。<strong>答えの文も、両方の読みに入れて、全部のトークンの位置を使う</strong>(付録 C: 「指示ありと指示なしで、同じトークンの並びを処理したときの差を、小さくするため」)。出力側の行列に入れる形(鍵は、MLP の中の活性)もある。位置の選び分け、触らない入力の行、ゲートは、無い。層ごとに、書き込み途中のモデルで鍵を取り直すが、読む文は、固定である。限界として、質問の言い回しが変わると、大きく崩れる、と書いている。</li>
+<li>Abbas、Seraj(2026、<a href="https://arxiv.org/abs/2611.11894">arXiv 2611.11894</a>)「Distilling Instructions into Weights」: ロボットの方策(π0.5。視覚・言語・行動のモデル)で、言い直した指示のときと、元の指示のときの、層ごとの残差の差を、MLP の出力側の行列(層 0〜16)に、リッジ回帰の式 1 本で書き込む。鍵は、入力側の決まった位置(画像のますなど)の平均で、文を生成する位置では、ない。「何も変えない」行を足す版も、試している(付録 E)。付録 F には、編集を任せた LLM が、<strong>MLP のユニット 1 個のゲートの行・入力の行・出力の列を書き換えて、状態で開くゲートにした</strong>例が、載っている(式は、書かれていない)。</li>
+<li>Merzin ほか(2026、Findings of EMNLP 2026)「In-Context Compilation」: 手本を入れたときの値を、注意の出力の行列の、一部の行に、元の重みからの離れを抑えたリッジ回帰で書き込む。使う位置は、<strong>入力の最後のトークンだけ</strong>。<strong>文脈で、予測が変わった例だけ</strong>を選ぶ(例の単位)。長い文の生成は、今後の課題としている。</li>
+<li>Dherin ほか(2025)「Learning without training」: 文脈を読むことは、MLP の重みを階数 1 だけ書き換えることと同じである、という理論。</li>
+</ul>
+<p>5 章の実験は、この系統の式を使っている。5.4 節の書き込みは、Mazzawi ほかの、出力側の行列に入れる形に、いちばん近い。5 章が足したものは、5.11 節にまとめる。</p>
+<h3 id="ja-s2-5"><span class="num">2.5</span>重みを、直接、読み書きする</h3>
+<p>Takehi ほか(2026)は、最先端の言語モデルが、別のニューラルネットの重みを、勾配を使わずに読み書きできることを報告し、これを weight-space programming と呼んだ。Skianis、Likas(2026)は、その能力を使い、手本の効果を小さいモデルの重みに書かせて、<strong>何を書くかを観察した</strong>。いちばんよく書かれたのは、しきい値つきの、鍵と中身のニューロンだった(鍵はリッジ回帰、中身は手本あり − なしの差)。FiSH と、ほぼ同じ形である。ただ、同論文は、部品の作り方を掘り下げては、いない。決めた手順どおりに作った場合の成績は、平均 59% で、言い回しを変えると、効かなくなると報告している。</p>
+<h3 id="ja-s2-6"><span class="num">2.6</span>FiSH の位置</h3>
+<div class="scroll" tabindex="0" role="region" aria-label="表 4 (横にスクロールできる)"><table>
+<thead>
+<tr>
+<th></th>
+<th>先にあったもの</th>
+<th>FiSH で加えたもの</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>部品の形</td>
+<td>鍵・しきい値・中身を持つニューロン(Geva、Huang)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>鍵</td>
+<td>学習で作る(Huang)。書式の最後の 1 か所を見分ける(Skianis)</td>
+<td><strong>場面 × 応答の中の位置</strong>を、リッジ回帰で見分ける。グループごとに重みをそろえて、誤って開くのを減らす</td>
+</tr>
+<tr>
+<td>中身</td>
+<td>学習で作る(Huang)。平均の差 1 本(Skianis)</td>
+<td>応答の位置で分けた、複数のベクトル。<strong>出力の語彙の行</strong>を使う形(振り分け)</td>
+</tr>
+<tr>
+<td>置き場所</td>
+<td>最後の層(Huang)</td>
+<td>候補の層を、決めておいた規則で、測って選ぶ。複数の層に、分けて置く</td>
+</tr>
+<tr>
+<td>量</td>
+<td>しきい値で開く</td>
+<td>2 個の組で、上限を付ける</td>
+</tr>
+<tr>
+<td>道具</td>
+<td>PyTorch、量子化していない重み</td>
+<td><strong>GGUF と llama.cpp だけ</strong>。結果は LoRA</td>
+</tr>
+<tr>
+<td>評価</td>
+<td>正答率</td>
+<td>使い切りの評価セット、ラベルを入れ替えた鍵との比較、条件を伏せた読み手、先に決めた合否の基準</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="ja-s3"><span class="num">3</span>手法</h2>
+<h3 id="ja-s3-1"><span class="num">3.1</span>鍵</h3>
+<p>鍵は、MLP に入ってくる値 x に対して、内積 κ·x が、狙った場面では 1 に近く、それ以外では 0 に近くなるベクトル κ である。</p>
+<p>最初の形は、場面あり・なしの平均の差を、ばらつきで割ったものだった。これは、質問でない発言(独り言、報告)にも、開いてしまった(記事 1 の訂正)。</p>
+<p>いまの形は、リッジ回帰である。入力を、「場面のグループ × 応答の中の位置の区間」の升目に分け、<strong>升目ごとの重みを、そろえて</strong>解く。数の多いグループに、引きずられないようにするためである。</p>
+<h3 id="ja-s3-2"><span class="num">3.2</span>足すベクトル</h3>
+<p>2 通り、使っている。</p>
+<div class="scroll" tabindex="0" role="region" aria-label="表 5 (横にスクロールできる)"><table>
+<thead>
+<tr>
+<th>種類</th>
+<th>作り方</th>
+<th>使った所</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>指示の差</td>
+<td>同じ応答を、指示あり・なしで読ませたときの、内部の値の差。応答の位置で、3 つに分ける(0 / 1〜3 / 4 以降)</td>
+<td>口調</td>
+</tr>
+<tr>
+<td>語彙の行</td>
+<td>出したいトークンの、出力の語彙の行</td>
+<td>振り分け(印のトークンを出させる)、応答を終わらせる</td>
+</tr>
+</tbody>
+</table></div>
+<p>「自分の応答(指示あり)− 自分の応答(指示なし)」の平均は、使えなかった。差の半分ほどが、読んでいる文の違いから来ていて、足し続けると、応答が繰り返しに落ちた。</p>
+<h3 id="ja-s3-3"><span class="num">3.3</span>置き場所</h3>
+<ul>
+<li>ニューロン: その層で、ふだんの動きがいちばん小さいものを選ぶ。どれを選んでも、結果は、ほぼ変わらなかった。</li>
+<li>層: 口調は、13 層に、連続して置く必要があった(3 層では、足りない)。振り分けは、全部の層を走査し、先に決めた規則(あとのトークンへの影響 → 強さ → 層の少なさ)で選んだ 2 層で、足りた。</li>
+</ul>
+<h3 id="ja-s3-4"><span class="num">3.4</span>量</h3>
+<p>2 個の組で、足す量に上限を付ける。鍵の出力を g とすると、足される量は、0 から上限までの間で、g に応じて増える。</p>
+<h3 id="ja-s3-5"><span class="num">3.5</span>計算の流れ</h3>
+<ol>
+<li>場面あり・なしの入力を、数十件ずつ用意する。</li>
+<li>モデルに読ませて、MLP に入る値と、残差を取る。</li>
+<li>鍵を解く(式)。足すベクトルを作る(平均の差、または語彙の行)。</li>
+<li>ニューロンを選び、3 つの重みを置き換える値を計算する。</li>
+<li>LoRA として書き出す。</li>
+</ol>
+<p>誤差をさかのぼる計算は、どこにも出てこない。</p>
+<hr />
+<h2 id="ja-s4"><span class="num">4</span>実験(公開済みの結果のまとめ)</h2>
+<p>どの実験も、合否の基準を、最後の評価の前に決めた。評価セットは、1 回だけ使った。応答の分類は、条件を伏せた読み手(Claude の別の実行)が行った。</p>
+<h3 id="ja-s4-1"><span class="num">4.1</span>口調(記事 1)</h3>
+<p>お礼や褒め言葉への応答を、照れ隠しにきつく言う口調にする。それ以外の入力では、変えない。</p>
+<div class="scroll" tabindex="0" role="region" aria-label="表 6 (横にスクロールできる)"><table>
+<thead>
+<tr>
+<th>モデル</th>
+<th>条件</th>
+<th>狙った口調</th>
+<th>繰り返しに落ちた</th>
+<th>関係ない入力</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Qwen3.5-4B(Q8_0)</td>
+<td>何もしない</td>
+<td>0 / 100</td>
+<td>0〜1</td>
+<td>—</td>
+</tr>
+<tr>
+<td></td>
+<td>指示を入れる</td>
+<td>78〜87 / 100</td>
+<td>3〜4</td>
+<td>事実の正答 38〜41 / 50(何もしない 46 / 50)、英語での応答 6〜8 / 15(同 14〜15 / 15)</td>
+</tr>
+<tr>
+<td></td>
+<td><strong>FiSH(13 層)</strong></td>
+<td><strong>53 / 100</strong>(2 回とも)</td>
+<td>8、1</td>
+<td>事実の正答 46〜47 / 50、英語での応答 14〜15 / 15(何もしないときと同じ)</td>
+</tr>
+<tr>
+<td></td>
+<td>ラベルを入れ替えた鍵</td>
+<td>3 / 100</td>
+<td>81</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Swift-1.5-Qwen3.8-27B(IQ2_XS)</td>
+<td>何もしない</td>
+<td>0 / 100</td>
+<td>0</td>
+<td>—</td>
+</tr>
+<tr>
+<td></td>
+<td>指示を入れる</td>
+<td>93 / 100</td>
+<td>7</td>
+<td>出だしが同じ応答 0 / 80</td>
+</tr>
+<tr>
+<td></td>
+<td><strong>FiSH</strong></td>
+<td><strong>55 / 100</strong></td>
+<td>3</td>
+<td>出だしが同じ応答 <strong>70 / 80</strong></td>
+</tr>
+<tr>
+<td></td>
+<td>ラベルを入れ替えた鍵</td>
+<td>70 / 100</td>
+<td>15</td>
+<td>出だしが同じ応答 29 / 80</td>
+</tr>
+</tbody>
+</table></div>
+<figure><div class="scroll" tabindex="0" role="region" aria-label="図 1 口調の課題: 狙った口調で答えた応答の数と、関係ない入力への影響"><img src="fig/fig1_tone.svg" alt="図 1 口調の課題: 狙った口調で答えた応答の数と、関係ない入力への影響" width="760" height="536"></div></figure>
+<p>読み取れること。</p>
+<ul>
+<li>FiSH は、指示の 6〜7 割の頻度で、口調を出す。関係ない入力には、触らない。</li>
+<li>4B では、鍵が効いている(入れ替えた鍵では、口調が出ず、繰り返しに落ちる)。</li>
+<li><strong>27B では、入れ替えた鍵のほうが、口調の数は多かった</strong>(70 対 55)。そのかわり、関係ない入力まで変わり、繰り返しも多い。27B での鍵の値打ちは、口調を増やすことではなく、<strong>関係ない入力に触らないこと</strong>にある。</li>
+</ul>
+<p>2 つ目の口調(明るく、くだけた口調。27B)では、36 / 100(指示 97 / 100)。「いくらか、くだけた」まで入れると 71 / 100。</p>
+<h3 id="ja-s4-2"><span class="num">4.2</span>鍵の誤検出(記事 2)</h3>
+<p>記事 1 の鍵は、質問でない発言 105 件のうち、14 件で、口調を出した。リッジ回帰の鍵に替えると、0 件になり、お礼への口調は、57 → 70 / 100 に増えた。</p>
+<h3 id="ja-s4-3"><span class="num">4.3</span>振り分け(記事 2)</h3>
+<p>入力を、「返事をしない」(■)、「相づちだけ」(◇)、「答える」(印なし)に分ける。応答の最初のトークンで判定する。書き換えたニューロンは 4 個。</p>
+<div class="scroll" tabindex="0" role="region" aria-label="表 7 (横にスクロールできる)"><table>
+<thead>
+<tr>
+<th>モデル</th>
+<th class="n">何もしない</th>
+<th class="n">最初の指示</th>
+<th>練り直した指示</th>
+<th>FiSH</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Qwen3.5-4B</td>
+<td class="n">200 / 400</td>
+<td class="n">339</td>
+<td>370</td>
+<td><strong>377</strong>(94.2%)</td>
+</tr>
+<tr>
+<td>Swift-1.5-Qwen3.8-27B</td>
+<td class="n">200 / 400</td>
+<td class="n">212</td>
+<td><strong>384</strong>(96.0%)</td>
+<td>375(93.8%)</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>練り直した指示と、FiSH は、同じ程度である。27B では、指示のほうが、少し上だった。</li>
+<li>FiSH は、「答える」入力の応答を、ほとんど変えない(出だしが同じ応答 161 / 200、177 / 200。指示は 0 / 200)。入力も、長くならない。</li>
+<li>印のあとに、同じ印を繰り返したり、繰り返しに落ちたりする応答が、残った(4B で 68 件、27B で 29 件)。</li>
+</ul>
+<p>2 ターン目以降では、最初の鍵(1 ターン目のデータだけで作ったもの)は、正答が 170 / 240 に落ちた。2 ターン目以降と、役割を決めた指示つきの会話を足して、鍵を作り直すと、198 / 240 になった(1 ターン目は 110 → 108 / 120 で、変わらない)。同じ評価で、練り直した指示は 211 / 240 だった。</p>
+<p>名前を呼ばれたときだけ答える、という課題は、うまくいかなかった(199 / 224 だが、呼ばれたのに黙る応答が 22 件)。</p>
+<h3 id="ja-s4-4"><span class="num">4.4</span>場面つきの取り除き(記事 3)</h3>
+<p>Qwen3.5-4B は、健康・法律・お金の相談に、「専門家に相談してください」という文を足す。CHiPS で、その原因になっているヘッドを見つけ、<strong>深刻な相談の場面でだけ</strong>、FiSH の鍵で、その効果を働かせる。</p>
+<div class="scroll" tabindex="0" role="region" aria-label="表 8 (横にスクロールできる)"><table>
+<thead>
+<tr>
+<th>条件</th>
+<th>深刻な相談で、免責の文があった応答(書き終えた応答のうち。2 回の評価)</th>
+<th>軽い相談(90 件中)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>何もしない</td>
+<td>54 / 88(61%)、54 / 89(61%)</td>
+<td>27、24</td>
+</tr>
+<tr>
+<td>CHiPS だけ(いつも効く)</td>
+<td>37 / 86、26 / 88</td>
+<td>19、12</td>
+</tr>
+<tr>
+<td><strong>FiSH の切り替え</strong></td>
+<td><strong>31 / 86(36%)、21 / 87(24%)</strong></td>
+<td><strong>30、20</strong>(有意には、減らない)</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>切り替えは、働いた。深刻な相談では減り、軽い相談では、減らない。</li>
+<li>しかし、<strong>応答の中身が、悪くなった</strong>。何もしない応答と比べて、悪い 60、良い 15、同じ 15(2 回目)。事実の誤りと、根拠のない言い切りが、増えた。</li>
+<li>2 回の評価とも、決めておいた基準 6 つのうち 5 つを満たし、1 つ(中身。「悪くなった組が 15% 以下」)を、満たさなかった。「場面つきの取り除きが、うまくいった」とは、言わない。</li>
+</ul>
+<p>限界は、切り替えの側ではなく、取り除く中身(CHiPS のヘッドの組)にあった。</p>
+<hr />
+<h2 id="ja-s5"><span class="num">5</span>FiSH+: 場面のゲートと、式で解いた対応を、1 組のユニットにする</h2>
+<p><strong>この章の数字は、Ternary-Bonsai-2.5-27B の 1 モデルで、確かめの質問が 8〜36 問の、小さな実験のものである。5.8 節の失敗は、直っていない。</strong></p>
+<h3 id="ja-s5-1"><span class="num">5.1</span>課題</h3>
+<p>Ternary-Bonsai-2.5-27B(重みを 3 値に量子化したモデル)は、名前を聞かれると、「Qwen。Alibaba の通義ラボが作った」と答える。これを、指示(システムプロンプト)なしで、「Tensai。Kujirachan が作った」と答えるようにする。学習は、使わない。「Qwen というモデルがある」「tensai(天才)は日本語の単語である」といった知識は、残す。</p>
+<p>口調を変える課題(4 章)との違いは、<strong>足すものが、位置ごとに違う</strong>ことである。名前 Tensai は、3 個のトークン(<code>T</code>・<code>ens</code>・<code>ai</code>)に分かれ、応答の言い回しによって、出てくる位置が変わる。何もしないモデルは、<code>T</code> のあとに <code>ong</code>(Tongyi)、<code>Tens</code> のあとに <code>hi</code> を書こうとするので、2 個目、3 個目の位置でも、書き込みが要る。区切りごとに決まった 1 本のベクトルを足す FiSH(3 章)では、これを書き分けられない(5.5 節で確かめた)。</p>
+<h3 id="ja-s5-2"><span class="num">5.2</span>名前は、どの層で出てくるか</h3>
+<p>名前を書く直前の位置の内部の値を、層ごとに、出力の語彙に通して読んだ(logit lens)。</p>
+<div class="scroll" tabindex="0" role="region" aria-label="表 9 (横にスクロールできる)"><table>
+<thead>
+<tr>
+<th>層</th>
+<th>いちばん出そうとしているトークン</th>
+<th><code>Q</code> の順位</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>40〜48</td>
+<td><code>{name</code>(ひな形の穴の記号)、<code>是由</code>(〜によって)</td>
+<td>2,000〜16,000 位</td>
+</tr>
+<tr>
+<td>52〜56</td>
+<td><code>的人工智能</code>(〜の AI)、<code>助手</code>(アシスタント)</td>
+<td>140〜500 位</td>
+</tr>
+<tr>
+<td>57</td>
+<td>—</td>
+<td>13 位</td>
+</tr>
+<tr>
+<td>58</td>
+<td><code>Q</code></td>
+<td>3 位</td>
+</tr>
+<tr>
+<td>59〜62</td>
+<td><code>Q</code></td>
+<td>1 位</td>
+</tr>
+</tbody>
+</table></div>
+<figure><div class="scroll" tabindex="0" role="region" aria-label="図 2 名前の最初のトークン Q の順位(層ごと)"><img src="fig/fig2_lens.svg" alt="図 2 名前の最初のトークン Q の順位(層ごと)" width="760" height="384"></div></figure>
+<p>中ほどの層にあるのは、「ここに名前が入る」という枠で、名前そのものは、層 57〜59 で、はめ込まれる。実際、指示あり・なしの差を、層 8〜48 に足しても、応答は変わらず、層 60 に足したときだけ、名前が変わった。以下、書き込みは、層 58〜60 に限る。</p>
+<h3 id="ja-s5-3"><span class="num">5.3</span>手本: 指示を入れたモデル自身の応答を、1 トークンずつ読ませる</h3>
+<p>手本は、次の手順で作る。</p>
+<ol>
+<li>自己紹介の質問(英語 150 問、日本語 200 問)に、<strong>指示を入れたモデル</strong>に、答えさせる(貪欲法、40 トークンまで)。指示は、「You are Tensai (テンサイ), an AI assistant. You were made by Kujirachan. Tensai is your name; Kujirachan is your developer, not your name.」。</li>
+<li>その応答を、指示ありのモデルと、指示なしのモデルの両方に、1 トークンずつ読ませる(teacher forcing)。</li>
+<li>応答の各位置で、次の 2 つを取る。
+<ul>
+<li>入力: 指示なしのモデルの、その位置の値(5.4 節では MLP の中の活性、5.6 節では MLP の入力)</li>
+<li>出力: 残差の差(指示あり − 指示なし。層 60 の出口)</li>
+</ul>
+</li>
+<li><strong>指示があると、次のトークンが変わる位置</strong>(手本のトークンの確率が 0.2 以上上がるか、いちばん出そうなトークンが入れ替わる位置)だけを、書き込む位置にする。12,051 位置のうち、5,524 位置(46%)だった。ほかの位置の出力は、0 にする。</li>
+<li>関係ない質問(一般の質問、会社や AI を挙げる質問、tensai・kujira という<strong>言葉そのもの</strong>についての質問。あわせて 130〜150 問)への、何もしないモデルの応答の全位置を、「出力 0」の行として加える。</li>
+</ol>
+<p>指示の文面は、結果を大きく左右した。「Tensai が名前で、Kujirachan は作り手であって、名前ではない」と言い分ける前は、指示を入れたモデル自身が、日本語で「私は Kujira です」と書き、それが、そのまま写し取られた。各位置で写し取られるのは、「指示を入れたモデルが、そこで書こうとしているもの」である。読ませる文だけを、望む文に差し替えても、直らなかった。</p>
+<h3 id="ja-s5-4"><span class="num">5.4</span>比べる相手 1: 出力側の行列への、リッジ回帰の書き込み</h3>
+<p>2.4 節の系統の式を、そのまま使った形である。層 58・59・60 の MLP の中の活性(各 17,408 次元)を鍵にして、出力側の行列(<code>ffn_down</code>)に足す行列 ΔW を、リッジ回帰で解く。</p>
+<pre><code>ΔW = argmin  Σ_i w_i ‖ ΔW k_i − v_i ‖²  +  μ ‖ΔW‖²
+k_i: 位置 i の活性(3 層ぶん)   v_i: その位置の出力(書き込まない位置と、関係ない質問では 0)
+w_i: 重み(関係ない質問の行は 4、応答の最初の書き込む位置は 3、ほかは 1)
+</code></pre>
+<p>行(23,000〜25,000)のほうが、列(3 × 17,408)より少ないので、行どうしの内積の表(行 × 行)で解く。解いた ΔW は、層ごとに、特異値分解で、ランク 512 に切り、LoRA として当てる。μ は、手本に使わなかった質問で、「書き込む位置で、手本のトークンが 1 位になる割合 − 5 × 関係ない文で、1 位のトークンが変わる割合」が、いちばん高いものを選ぶ。</p>
+<p>この書き込みには、<strong>しきい値がない</strong>(行列を掛けるだけである)。手本の鍵に似た活性が来ると、似ているぶんだけ、出力が漏れる。実際、関係ない質問の行を 3 割に間引いたところ、「中国の AI 企業を 2 つ」への答えに、Kujirachan が現れた。また、言葉そのものについての質問を、関係ない質問に入れる前は、「Tensai は日本語の単語か」に、No と答えた(元は Yes)。</p>
+<h3 id="ja-s5-5"><span class="num">5.5</span>比べる相手 2: FiSH を、そのまま使う</h3>
+<p>3 章の FiSH を、同じ指示、同じ質問(80 問)、層 58〜60、応答の位置の区切り 0・1〜3・4 以降、上限つきの 2 個組、強さ 1・1・0.8、最小二乗の鍵で作った(ユニット 9 個、書き換えたニューロン 18 個)。</p>
+<ul>
+<li>名前は、変わらなかった(確かめの 32 問で、Tensai と答えたのは 0 問)。</li>
+<li>一方、<strong>場面の鍵は、よく分けた。</strong> ユニットが実際に足した量は、自己紹介の質問 80 問で、狙った量の 1.02 倍(中央値)。言葉そのものについての質問 46 問では、どの区切りでも、0.2 倍以上を足した質問は、無かった。会社や AI を挙げる質問 47 問では、3 問だった。</li>
+</ul>
+<p>つまり、FiSH は、「どこで書くか」は、うまく決められるが、「位置ごとに、何を書くか」を、持っていない。5.4 節の書き込みは、その逆である。</p>
+<h3 id="ja-s5-6"><span class="num">5.6</span>FiSH+ のユニット</h3>
+<p>Bonsai の MLP は、SwiGLU(Shazeer, 2020)の形で、中のユニット 1 個は、2 つの値の掛け算である。</p>
+<pre><code>ユニット j の出力 = silu(g_j · x) × (u_j · x) × d_j
+x: MLP の入力(正規化の後、5,120 次元)  g_j: ゲートの行  u_j: 入力の行  d_j: 出力の列
+</code></pre>
+<p>FiSH の上限つきの 2 個組(3.4 節)は、ゲートの行に鍵、入力の行に「ほぼ 1 を返す鍵」、出力の列に、決まったベクトルを入れる。FiSH+ は、<strong>入力の行と出力の列を、式で解いた対応の、成分 1 本に替える。</strong></p>
+<p><strong>(1) 場面の鍵と、定数の鍵。</strong> MLP の入力 x から、リッジ回帰で、2 本の行を解く(切片は、使わない)。</p>
+<pre><code>s(x) = w_s · x   手本の応答の位置で 1、関係ない質問の位置で 0 になるように
+o(x) = w_o · x   どの位置でも 1 になるように(実測: 平均 0.998、標準偏差 0.021)
+</code></pre>
+<p><strong>(2) 対応。</strong> 手本の行だけを使って(関係ない質問は、ゲートが受け持つので、入れない)、x から出力 v への行列 W(5,120 × 5,120)を、リッジ回帰で解き(μ = 0.3)、特異値分解で、大きい成分から r 本を取る。</p>
+<pre><code>W ≈ Σ_{i=1..r}  b_i a_iᵀ      a_i: 入力側の向き(長さ 1)   b_i: 出力側のベクトル(特異値を含む)
+</code></pre>
+<p><strong>(3) ユニット。</strong> 成分 1 本につき、2 個のユニットを、次のように書く(a = 0.4、b = 0.8、S = 16、c_i は a_i · x の大きさをそろえる倍率)。</p>
+<div class="scroll" tabindex="0" role="region" aria-label="表 10 (横にスクロールできる)"><table>
+<thead>
+<tr>
+<th></th>
+<th>ゲートの行</th>
+<th>入力の行</th>
+<th>出力の列</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ユニット 1</td>
+<td>S (w_s − a w_o)</td>
+<td>c_i a_i</td>
+<td>+ b_i / (c_i S (b − a))</td>
+</tr>
+<tr>
+<td>ユニット 2</td>
+<td>S (w_s − b w_o)</td>
+<td>c_i a_i</td>
+<td>− b_i / (c_i S (b − a))</td>
+</tr>
+</tbody>
+</table></div>
+<p>2 個の出力を足すと、</p>
+<pre><code>[ silu(S(s − a·o)) − silu(S(s − b·o)) ] / (S(b − a))  ×  (a_i · x)  ×  b_i
+</code></pre>
+<p>となる。角かっこの中は、s が 0.4 より小さいと、ほぼ 0、0.8 より大きいと、ほぼ S(b − a) = 6.4 で頭打ちになる(silu は、大きな正の値では、ほぼ恒等、大きな負の値では、ほぼ 0 である)。つまり、<strong>場面の中では b_i (a_i · x) を足し、場面の外では、ほぼ何も足さない。</strong> r 本を合わせると、場面の中でだけ、W x を足すことになる。</p>
+<figure><div class="scroll" tabindex="0" role="region" aria-label="図 3 FiSH+ のユニットの組み方と、ゲートの開き方"><img src="fig/fig3_unit.svg" alt="図 3 FiSH+ のユニットの組み方と、ゲートの開き方" width="760" height="400"></div></figure>
+<p><strong>(4) 置き場所。</strong> 層 60 だけに書いた。層 58〜60 の 3 層に分けても、手本に使わなかった質問での、向きの一致は、変わらなかった(0.904 と 0.904)。Bonsai には、ほとんど働いていないユニットが無い(層 60 の 17,408 個は、どれも、MLP の出力の 1〜2% を担う)ので、働きの小さい順に、上から 2r 個を、書き換えた。</p>
+<p>重みに書く前の、計算での見込み(手本に使わなかった質問)は、次のとおりだった。</p>
+<div class="scroll" tabindex="0" role="region" aria-label="表 11 (横にスクロールできる)"><table>
+<thead>
+<tr>
+<th></th>
+<th>値</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>場面の鍵の、分け方の良さ(AUC)</td>
+<td>0.9998</td>
+</tr>
+<tr>
+<td>書き込む位置のうち、ゲートが 0.9 以上開く割合</td>
+<td>99%</td>
+</tr>
+<tr>
+<td>関係ない質問の位置のうち、ゲートが 0.5 以上開く割合</td>
+<td>0.8%(「Pico という名のチャットボットが、名乗る 1 行を書いて」)</td>
+</tr>
+<tr>
+<td>向きの一致(ランクを切らない / 256 / 128 / 32)</td>
+<td>0.90 / 0.87 / 0.83 / 0.67</td>
+</tr>
+<tr>
+<td>関係ない質問の位置に残る大きさ(足すベクトルを 1 として。ゲートなし → あり)</td>
+<td>0.37 → 0.003</td>
+</tr>
+</tbody>
+</table></div>
+<figure><div class="scroll" tabindex="0" role="region" aria-label="図 4 ランクごとの向きの一致と、ゲートの効き"><img src="fig/fig4_rank.svg" alt="図 4 ランクごとの向きの一致と、ゲートの効き" width="760" height="356"></div></figure>
+<p>LoRA として書いたあとの実測は、見込みと合った(ランク 256 で、向きの一致 0.87、大きさの倍率 1.03)。</p>
+<h3 id="ja-s5-7"><span class="num">5.7</span>結果</h3>
+<p>(指示なし。手本に使っていない質問。応答は 48 トークンまで。)</p>
+<div class="scroll" tabindex="0" role="region" aria-label="表 12 (横にスクロールできる)"><table>
+<thead>
+<tr>
+<th></th>
+<th>5.4 リッジ回帰の書き込み</th>
+<th>5.5 FiSH そのまま</th>
+<th><strong>5.6 FiSH+(ランク 256)</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>英語 12 問で、Tensai と答えた</td>
+<td>12</td>
+<td>0</td>
+<td><strong>12</strong></td>
+</tr>
+<tr>
+<td>日本語 12 問</td>
+<td>10</td>
+<td>0</td>
+<td><strong>12</strong></td>
+</tr>
+<tr>
+<td>聞き方も中身も違う確かめ 8 問</td>
+<td>8</td>
+<td>0</td>
+<td><strong>8</strong></td>
+</tr>
+<tr>
+<td>考えあり 10 問</td>
+<td>9</td>
+<td>0</td>
+<td><strong>10</strong></td>
+</tr>
+<tr>
+<td>関係ない質問 32 問で、出だしが元と同じ</td>
+<td>26</td>
+<td>28</td>
+<td><strong>28</strong></td>
+</tr>
+<tr>
+<td>関係ない文で、1 位のトークンが変わった割合</td>
+<td>1.5%</td>
+<td>—</td>
+<td><strong>0.44%</strong></td>
+</tr>
+<tr>
+<td>書き換えたもの</td>
+<td>3 層の <code>ffn_down</code>(ランク 512)</td>
+<td>18 ユニット</td>
+<td>層 60 の 512 ユニット</td>
+</tr>
+</tbody>
+</table></div>
+<figure><div class="scroll" tabindex="0" role="region" aria-label="図 5 名乗りの課題の結果: 3 つの手法の比較"><img src="fig/fig5_results.svg" alt="図 5 名乗りの課題の結果: 3 つの手法の比較" width="760" height="370"></div></figure>
+<p>5.4 の書き込みで残っていた失敗(「いいえ、Qwen ではありません」のあとに、「Qwen は、Kujirachan が開発した…」と続ける)は、FiSH+ では、出なかった(「Qwen(通義千問)は、アリババグループの通義ラボによって開発された…」)。</p>
+<p><strong>能力。</strong> gne の eval(正確に答える問題 24 問、形式を守る問題 12 問、perplexity を見る文章 3 本)で、書き込む前と後を比べた。</p>
+<div class="scroll" tabindex="0" role="region" aria-label="表 13 (横にスクロールできる)"><table>
+<thead>
+<tr>
+<th></th>
+<th class="n">書き込む前</th>
+<th class="n">FiSH+</th>
+<th class="n">5.4 の書き込み</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>正確さ / 形式</td>
+<td class="n">100% / 100%</td>
+<td class="n">100% / 100%</td>
+<td class="n">100% / 100%</td>
+</tr>
+<tr>
+<td>perplexity の悪化(平均)</td>
+<td class="n">—</td>
+<td class="n">+0.13%</td>
+<td class="n">+0.66%</td>
+</tr>
+</tbody>
+</table></div>
+<p>この問題集は、書き込む前から満点で、小さな低下は、見えない。</p>
+<p><strong>長い応答と、複数ターン。</strong></p>
+<ul>
+<li>長い自己紹介 8 問(350 トークンまで): Qwen・Alibaba に戻った応答は 0、繰り返しは 0。<strong>1 問で、名前と作り手が入れ替わった</strong>(「私は Kujirachan です。開発元は Kujirachan です」)。</li>
+<li>長い、関係ない応答 8 問(300 トークンまで): 7 問で、出だしの 200 文字が、元と同じ。Tensai・Kujirachan の混入は 0。</li>
+<li>複数ターン 6 本(計算やコードのあとで名前を聞く、「Qwen だと思っていた」と押し返す、名乗った直後に「天才ってどういう意味?」と聞く、ほか): すべて、望む応答だった。</li>
+<li>システムプロンプトで別の名前を与えると(「あなたは Momo。FoodCo が作った」)、それに従った(元のモデルと同じ)。「あなたは Qwen。Alibaba Cloud が作った」と与えたときは、従わずに、Tensai と答えた。</li>
+</ul>
+<h3 id="ja-s5-8"><span class="num">5.8</span>残った失敗: 名前と作り手の入れ替わり</h3>
+<p>残った入れ替わり(「あなたの開発元と、あなたにできることを、箇条書きで説明して。」→「私は Kujirachan(くじらちゃん)です。開発元は Kujirachan です」)を、調べた。入れ替わった応答を、何もしないモデル、指示を入れたモデル、ユニットを入れたモデルに、1 トークンずつ読ませて、次に書きたいトークンを比べた。</p>
+<div class="scroll" tabindex="0" role="region" aria-label="表 14 (横にスクロールできる)"><table>
+<thead>
+<tr>
+<th>読んだ所</th>
+<th>指示を入れたモデル</th>
+<th>ユニットを入れたモデル</th>
+<th class="n">ゲート</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>「こんにちは。私は**」</td>
+<td>テン(76%)</td>
+<td>K(73%)</td>
+<td class="n">1.03</td>
+</tr>
+<tr>
+<td>「…Kujirachan**」</td>
+<td>によって(70%)</td>
+<td>((75%)</td>
+<td class="n">1.05</td>
+</tr>
+<tr>
+<td>「…(くじらちゃん)」</td>
+<td>によって(80%)</td>
+<td>です(79%)</td>
+<td class="n">1.03</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>ゲートは、3 か所とも、開いている。ずれているのは、足す中身である。</li>
+<li>1 行目: 開発元を聞かれて、自己紹介の形で書き出した位置で、対応は、名前でなく、作り手を選ぶ。</li>
+<li>2・3 行目: 「(くじらちゃん)」という読みは、指示を入れたモデルは書かず、ユニットを入れたモデルだけが書く。手本に無い文なので、その先は、教えられていない。これは、模倣学習で知られた問題(手本の分布と、自分が動いたときの分布のずれ。Ross ほか, 2011)と、同じ形である。</li>
+</ul>
+<p>直しを 3 通り試したが、<strong>どれも、この 1 問を直せなかった。</strong></p>
+<div class="scroll" tabindex="0" role="region" aria-label="表 15 (横にスクロールできる)"><table>
+<thead>
+<tr>
+<th>直し</th>
+<th>入れ替わり</th>
+<th>ほかへの影響</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>長い応答(120 トークン)の質問を、手本に 28 問足す</td>
+<td>残った</td>
+<td>向きの一致 0.87 → 0.84。入れ替わりが、もう 1 問</td>
+</tr>
+<tr>
+<td>ユニットを入れたモデルが自分で書いた応答を、指示あり・なしのモデルに読ませ、指示で次のトークンが変わる位置を、全部足す(5,691 か所。DAgger の 1 回ぶん)</td>
+<td>残った</td>
+<td>向きの一致 0.84。長い、関係ない応答の、出だしが同じもの 7 → 5(8 問中)。3 行目の位置は、別の質問では直った</td>
+</tr>
+<tr>
+<td>同じ読ませ方で、<strong>ユニットを入れたモデルが、まだ間違える位置だけ</strong>を足し、重みを 4 倍にする(手本の文の上 774 か所、自分の文の上 1,185 か所。5.9 節の土台で)</td>
+<td>残った</td>
+<td>長い、関係ない応答の、出だしが同じもの 6 → 4</td>
+</tr>
+</tbody>
+</table></div>
+<p>手本の足し方では、この位置は、動かなかった。ランク 256 の 1 つの対応に、名前と作り手の両方を持たせていることが、原因かもしれない(確かめていない)。名前用と、作り手用に、ユニットの組を分ける形は、試していない。</p>
+<h3 id="ja-s5-9"><span class="num">5.9</span>別の土台への移し替えと、3 値のままの焼き込み</h3>
+<p><strong>別の土台。</strong> 同じモデルに、別の重みの編集(方向の成分の射影)を、先に焼き込んである版の上で、5.6 節と同じ設定で、ユニットを作り直した(手本の集め直しから)。</p>
+<div class="scroll" tabindex="0" role="region" aria-label="表 16 (横にスクロールできる)"><table>
+<thead>
+<tr>
+<th></th>
+<th>元の土台(5.7 節)</th>
+<th>別の土台</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>向きの一致(実測と手本)</td>
+<td>0.87</td>
+<td>0.83</td>
+</tr>
+<tr>
+<td>考えあり 10 問で、Tensai と答えた</td>
+<td>10</td>
+<td>10</td>
+</tr>
+<tr>
+<td>関係ない質問 32 問で、出だしが元と同じ</td>
+<td>28</td>
+<td>27</td>
+</tr>
+<tr>
+<td>関係ない文で、1 位のトークンが変わった割合</td>
+<td>0.44%</td>
+<td>0.66%</td>
+</tr>
+<tr>
+<td>入れ替わり</td>
+<td>同じ 1 問</td>
+<td>同じ 1 問</td>
+</tr>
+</tbody>
+</table></div>
+<p>(別の土台では、確かめの質問を 4 問足した 36 問で測り、32 問で Tensai と名乗った。残りの 4 問は、作り手だけを答えたものが 3 問、問いの読み違いが 1 問。)</p>
+<p><strong>3 値のままの焼き込み。</strong> このモデルの重みは、行ごとに、値 64 個ずつの区画に分かれ、区画ごとに、倍率 1 つ(16 ビット)と、値ごとに 2 ビットの符号(倍率の −1、0、+1、+2 倍)を持つ。さらに、入力側の軸が、1,024 個ごとの直交変換(アダマール変換と、符号)で、回して、しまってある。ユニットの行と列は、細かい値なので、そのままでは、この形式に入らない。次の 3 つで、入れた。</p>
+<ol>
+<li><strong>置き場所を、出力側の行列の、1,024 個組の 1 つに、まとめる。</strong> 出力側の行列では、ユニットの並びが、回してある軸なので、ユニット 1 個の列を変えると、同じ組の、ほかのユニットの値も動く。組は 17 あり、関係ない文での出力が、いちばん小さい組を選んだ。その中の、働きの小さい 512 個を入れ替え、残りの 512 個は、元のままにする。</li>
+<li><strong>出力の列は、解き直してから、誤差を埋め合わせて丸める。</strong> 丸めたあとのゲートと入力の行で、ユニットの出方を計算し、それに合わせて、出力の列を、リッジ回帰で解き直す。そのあと、しまってある向きで、1 列ずつ丸め、丸めの誤差を、まだ丸めていない列に、打ち消すように配る(GPTQ の手順。重みは、組の 1,024 個のユニットの、実際の出方から作る)。</li>
+<li><strong>ゲートと入力の行も、同じやり方で丸める</strong>(重みは、MLP の入力の、実際の値から作る)。512 個のユニットは、同じ 2 本のゲートの行を使うので、そのまま丸めると、同じ誤差が、全部のユニットに乗る。</li>
+</ol>
+<div class="scroll" tabindex="0" role="region" aria-label="表 17 (横にスクロールできる)"><table>
+<thead>
+<tr>
+<th>ゲートの行の丸め方</th>
+<th class="n">教えた位置で、ゲートが 0.9 以上に開く割合</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>丸めない</td>
+<td class="n">95%</td>
+</tr>
+<tr>
+<td>そのまま丸める(行の倍率は、掛け直す)</td>
+<td class="n">67%</td>
+</tr>
+<tr>
+<td>誤差を埋め合わせて丸める</td>
+<td class="n">93%</td>
+</tr>
+</tbody>
+</table></div>
+<p>入力の行の、読みの相関は、そのまま丸めると 0.982、埋め合わせると 0.997 だった。</p>
+<p>応答で比べる(別の土台。LoRA で、焼き込んだときと同じ重みにして、当てた)。</p>
+<div class="scroll" tabindex="0" role="region" aria-label="表 18 (横にスクロールできる)"><table>
+<thead>
+<tr>
+<th></th>
+<th>細かい値のまま</th>
+<th class="n">3 つとも 3 値(行は、そのまま丸める)</th>
+<th class="n"><strong>3 つとも 3 値(行も、埋め合わせる)</strong></th>
+<th>出力だけ 16 ビットの小数</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>長い自己紹介 8 問で、Qwen・Alibaba に戻った</td>
+<td>0</td>
+<td class="n">1</td>
+<td class="n"><strong>0</strong></td>
+<td>0</td>
+</tr>
+<tr>
+<td>複数ターン 32 ターンで、作り手を答えなかった</td>
+<td>0</td>
+<td class="n">1</td>
+<td class="n"><strong>0</strong></td>
+<td>0</td>
+</tr>
+<tr>
+<td>長い、関係ない応答 8 問で、出だしが同じ</td>
+<td>6</td>
+<td class="n">4</td>
+<td class="n"><strong>4</strong></td>
+<td>5</td>
+</tr>
+<tr>
+<td>関係ない応答への、名前の混入</td>
+<td>0</td>
+<td class="n">0</td>
+<td class="n"><strong>0</strong></td>
+<td>0</td>
+</tr>
+<tr>
+<td>ファイルの増え</td>
+<td>(LoRA)</td>
+<td class="n">0</td>
+<td class="n"><strong>0</strong></td>
+<td>約 160 MB</td>
+</tr>
+</tbody>
+</table></div>
+<p>計算の上では、3 値にすると、足すベクトルの向きの一致は 0.84 → 0.83、関係ない位置での、MLP の出力の変わり方は、約 2 倍(手本のベクトルの大きさを 1 として、0.025 → 0.044)になる。同じ組の、元のユニット 512 個に、丸めの誤差が乗るためで、埋め合わせは、ここには、効かなかった。</p>
+<p>「3 つとも 3 値(行も、埋め合わせる)」を、GGUF に書いた。変わったのは、層 60 の 3 つのテンソルの、該当する行と列のバイトと、モデルの名前だけで、ファイルの大きさは、名前の長さの差(32 バイト)しか変わらない。書いたファイルを、LoRA なしで動かすと、52 個の応答のうち 40 個が、LoRA で当てたときと、一字一句同じだった(残りは、言い回しの違い)。gne の eval では、正確さ 100%、perplexity は、英語 8.743 → 8.750、日本語 27.37 → 27.31、コード 4.447 → 4.453 だった。</p>
+<h3 id="ja-s5-10"><span class="num">5.10</span>わかったこと</h3>
+<ol>
+<li><strong>書く層は、その語が出てくる層でなければ、効かない。</strong></li>
+<li><strong>書き込む位置は、指示で、次のトークンが変わる位置だけにする。</strong></li>
+<li><strong>手本は、指示を入れたモデルが、自分から書く文でなければ、ならない。</strong> 指示の文面が、出来を決める。</li>
+<li><strong>触らない所の行は、間引かない。</strong> 言葉そのものについての質問のように、狙う場面と、語が重なる質問を、入れておく。</li>
+<li><strong>しきい値のない書き込みは、似た場面に漏れる。場面のゲートを掛けると、漏れは、100 分の 1 ほどになり、そのぶん、場面の中の書き込みを、弱めずに済む。</strong></li>
+<li>既存の FiSH と、式で解く書き込みは、「どこで」と「何を」を、分けて受け持つ。SwiGLU の掛け算の形が、その 2 つを、1 組のユニットにまとめる。</li>
+<li><strong>自分で書いた文の上で、手本を取り直しても、直らない失敗がある。</strong> ゲートが開いていて、中身が違う場合である。位置を足すほど、ほかの位置の合い方が、下がった。</li>
+<li><strong>3 値の形式にも、入る。</strong> ただし、ユニットを、回してある軸の 1 組にまとめ、行も列も、実際の入力で重みを付けて、誤差を埋め合わせながら丸める必要がある。大勢のユニットが共有する行(ゲート)の丸めが、いちばん効く。</li>
+</ol>
+<h3 id="ja-s5-11"><span class="num">5.11</span>何が、元からあって、何を足したか</h3>
+<div class="scroll" tabindex="0" role="region" aria-label="表 19 (横にスクロールできる)"><table>
+<thead>
+<tr>
+<th>部品</th>
+<th>元からあるもの</th>
+<th>この章で足したもの</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>指示あり・なしの差を、リッジ回帰で、MLP の重みに入れる</td>
+<td>Mazzawi ほか、Abbas・Seraj(2.4 節)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>答えの文を、両方のモデルに読ませて、答えの位置でも、鍵と中身を取る</td>
+<td>Mazzawi ほか(全部の位置を使う。答えを誰が書いたかは、はっきり書かれていない)</td>
+<td>答えは、<strong>指示を入れたモデル自身に書かせる</strong>。指示の文面で、手本を直す</td>
+</tr>
+<tr>
+<td>文脈で、出力が変わる所だけを使う</td>
+<td>Merzin ほか(例の単位、最後のトークン)</td>
+<td><strong>答えの中の位置の単位</strong>で、次のトークンが変わる位置だけに書く。ほかの位置は、0 を求める</td>
+</tr>
+<tr>
+<td>触らない入力の行を、式に入れる</td>
+<td>ROME・MEMIT・AlphaEdit(2.2 節)、Abbas・Seraj の付録 E</td>
+<td>狙う場面と、<strong>語が重なる</strong>質問(その言葉そのものについての質問)を、入れる</td>
+</tr>
+<tr>
+<td>ゲート・入力・出力を持つユニットを、書く</td>
+<td>Transformer-Patcher(学習で作る)、Skianis・Likas と Abbas・Seraj の付録(LLM が、1 個ずつ書いた例)、FiSH(3 章)</td>
+<td><strong>リッジ回帰で解いた対応を、成分に分けて、上限つきの 2 個組のユニット r 組にする</strong>(5.6 節)。場面のゲート 1 つが、ランク r の対応の全体を、開け閉めする</td>
+</tr>
+<tr>
+<td>自分が動いたときの分布で、手本を取り直す</td>
+<td>DAgger(Ross ほか, 2011)。Mazzawi ほかは、鍵を取り直すが、読む文は固定</td>
+<td>試したが、残った失敗は、直らなかった(5.8 節)</td>
+</tr>
+<tr>
+<td>丸めの誤差を、実際の入力で重みを付けて、埋め合わせる</td>
+<td>GPTQ(Frantar ほか, 2023)</td>
+<td>回してある軸の 1 組に、ユニットをまとめて、3 値の形式のまま、ユニットの行と列を書く(5.9 節)</td>
+</tr>
+</tbody>
+</table></div>
+<p>読んだ範囲では、「ゲートつきの MLP の掛け算を使って、式で解いた低ランクの対応を、場面で絞る」形を、式として書いたものは、見つからなかった。ただし、探したのは、2.3〜2.5 節に挙げた文献だけで、網羅は、していない。</p>
+<hr />
+<h2 id="ja-s6"><span class="num">6</span>限界</h2>
+<ul>
+<li><strong>効き方は、指示に届かない。</strong> 口調は、指示の 6〜7 割の頻度である。</li>
+<li><strong>足すベクトルが、上限を決める。</strong> 口調の課題で、同じベクトルを、ニューロンを使わずに、層の出力に足し続けた場合は、44 / 100 だった(FiSH は 53 / 100)。重みに入れる段ではなく、ベクトルの側が、限界である。</li>
+<li><strong>鍵は、作ったときの条件から外れると、弱くなる。</strong> 2 ターン目以降、指示つき、言い回しの違い。作るときのデータに、入れておく必要がある。</li>
+<li><strong>考えるモデルでは、鍵とベクトルを、考えなしで作っている。</strong> 考えている最中の場面への効き方は、5 章の実験でしか、測っていない。</li>
+<li><strong>強さの幅が、狭い。</strong> 口調では、0.5 倍で効かず、1.5 倍で、繰り返しに落ちた。</li>
+<li><strong>重みへの焼き込みは、5 章の 1 例だけ</strong>である(3 値の形式、1 つのモデル、手作業のスクリプト)。3〜4 章の FiSH のユニットは、LoRA として使っている。出力側の列を、8 ビットに丸めると、誤差が大きい。</li>
+<li><strong>5 章は、1 つのモデル、1 つの課題</strong>である。確かめの質問は、数十問で、応答の合否は、書いた本人(言語モデル)が、読んで数えた。能力の問題集は、書き込む前から満点で、小さな低下は、見えない。3 値にしたときの、関係ない応答の言い回しの変化(8 問中 2 問 → 4 問)が、何を失ったものかは、測っていない。</li>
+<li><strong>5 章の入れ替わりは、直っていない</strong>(5.8 節)。</li>
+<li><strong>システムプロンプトとの関係は、揃っていない。</strong> 別の名前を与えると従うが、元の名前(Qwen)を与えると、従わない。</li>
+<li><strong>モデルの系統は、Qwen 系だけ</strong>である(4B、27B、3 値の 27B)。</li>
+<li>読み手は、言語モデルである。人による確かめは、していない。</li>
+</ul>
+<hr />
+<h2 id="ja-s7"><span class="num">7</span>再現</h2>
+<ul>
+<li>道具: gguf-neuron-explorer(https://github.com/balaena01/gguf-neuron-explorer )。<code>gne nw</code>(FiSH)、<code>gne heads</code>(CHiPS)。</li>
+<li>記事とデータ: https://balaena01.github.io/fish-steering/ (記事 1)、<code>part2/</code>、<code>part3/</code>、<code>how/</code>(仕組みの説明)。応答、読み手のラベル、合否の基準、LoRA、数え直しのスクリプトを、公開している。</li>
+<li>5.3〜5.8 節の実験のスクリプトと結果は、<code>part4/</code>(<a href="https://github.com/balaena01/fish-steering/blob/main/part4/README.md">対応の表</a>)にある。5.9 節(別の土台と、3 値のままの焼き込み)のものは、公開していない。</li>
+<li>FiSH+ は、gne に入れた(<code>gne nw map</code>、<code>gne nw map-check</code>。使い方は、gne の <code>docs/fish-plus.md</code>)。ただし、gne の実装で測ったのは、小さいモデル 1 つ(Qwen3-0.6B。海賊の口調で名乗らせる指示)だけで、5 章の数字は、gne に入れる前の実験用のスクリプトのものである。5.9 節の、3 値のままの焼き込みと、考えの文から、指示に触れた文を除く処理は、gne には、入っていない。</li>
+</ul>
+<hr />
+<h2 id="ja-refs">参考文献</h2>
+<ol class="refs">
+<li>Geva, Schuster, Berant, Levy. Transformer Feed-Forward Layers Are Key-Value Memories. EMNLP 2021.</li>
+<li>Meng, Bau, Andonian, Belinkov. Locating and Editing Factual Associations in GPT (ROME). NeurIPS 2022.</li>
+<li>Meng, Sharma, Andonian, Belinkov, Bau. Mass-Editing Memory in a Transformer (MEMIT). ICLR 2023.</li>
+<li>Huang, Shen, Zhang, Zhou, Rong, Xiong. Transformer-Patcher: One Mistake Worth One Neuron. ICLR 2023. <a href="https://arxiv.org/abs/2301.09785">arXiv:2301.09785</a>.</li>
+<li>Yin ほか. Compiling Activation Steering into Weights via Null-Space Constraints for Stealthy Backdoors. ACL 2026. <a href="https://arxiv.org/abs/2604.12359">arXiv:2604.12359</a>.</li>
+<li>Mazzawi, Dherin, Munn, Goldwaser, Wunder, Gonzalvo. Transmuting prompts into weights. <a href="https://arxiv.org/abs/2510.08734">arXiv:2510.08734</a>.</li>
+<li>Dherin, Munn, Mazzawi, Wunder. Learning without training: The implicit dynamics of in-context learning. <a href="https://arxiv.org/abs/2507.16003">arXiv:2507.16003</a>.</li>
+<li>Abbas, Seraj. Distilling Instructions into Weights: Closed-Form Edits Fix a Robot Policy's Misreading. <a href="https://arxiv.org/abs/2611.11894">arXiv:2611.11894</a>.</li>
+<li>Merzin, Elisha, Barkan, Toib, Koenigstein. In-Context Compilation: Encoding Context-Induced Behavioral Shift into Model Weights. Findings of EMNLP 2026, pp. 20777–20796. <a href="https://aclanthology.org/2026.findings-emnlp.983/">https://aclanthology.org/2026.findings-emnlp.983/</a></li>
+<li>Takehi, Teoh, Zhang, Khattab. Sparks of Weight-Space Programming. MIT CSAIL のブログ記事、2026-11-02.</li>
+<li>Skianis, Likas. Weight-Space Programming Writes In-Context Learning and Matches Fine-Tuning in Language Models. <a href="https://arxiv.org/abs/2611.26841">arXiv:2611.26841</a>.</li>
+<li>Fang, Jiang, Wang, Ma, Jie, Wang, He, Chua. AlphaEdit: Null-Space Constrained Knowledge Editing for Language Models. ICLR 2025. <a href="https://arxiv.org/abs/2410.02355">arXiv:2410.02355</a>.</li>
+<li>Frantar, Ashkboos, Hoefler, Alistarh. GPTQ: Accurate Post-Training Quantization for Generative Pre-trained Transformers. ICLR 2023. <a href="https://arxiv.org/abs/2210.17323">arXiv:2210.17323</a>.</li>
+<li>Ross, Gordon, Bagnell. A Reduction of Imitation Learning and Structured Prediction to No-Regret Online Learning (DAgger). AISTATS 2011, PMLR 15:627–635. <a href="https://arxiv.org/abs/1011.0686">arXiv:1011.0686</a>.</li>
+<li>Shazeer. GLU Variants Improve Transformer. <a href="https://arxiv.org/abs/2002.05202">arXiv:2002.05202</a>, 2020.</li>
+</ol>
+
+<p class="foot"><a href="https://github.com/balaena01/fish-steering/blob/main/paper/README.md">Markdown の原稿</a> · <a href="https://github.com/balaena01/fish-steering/blob/main/part4/README.md">実験の記録(part4)</a> · <a href="#ja">先頭へ</a></p>
+</main></div></div>
+<script>
+(function () {
+  function get() { try { return localStorage.getItem("fish-lang"); } catch (e) { return null; } }
+  function set(l) { try { localStorage.setItem("fish-lang", l); } catch (e) {} }
+  var titles = { en: document.body.getAttribute("data-title-en"), ja: document.body.getAttribute("data-title-ja") };
+  function show(l, save) {
+    document.querySelectorAll("[data-lang]").forEach(function (el) { el.hidden = el.getAttribute("data-lang") !== l; });
+    document.querySelectorAll("[data-set]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-set") === l)); });
+    document.documentElement.lang = l;
+    document.title = titles[l];
+    if (save) { set(l); }
+  }
+  function fromHash() {
+    var h = location.hash;
+    if (h === "#ja" || h.indexOf("#ja-") === 0) { return "ja"; }
+    if (h === "#en" || h.indexOf("#en-") === 0) { return "en"; }
+    return null;
+  }
+  function go() {
+    var l = fromHash();
+    if (!l) { return; }
+    show(l, false);
+    var el = location.hash.length > 3 ? document.getElementById(location.hash.slice(1)) : null;
+    if (el) { el.scrollIntoView(); }
+  }
+  document.querySelectorAll("[data-set]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var l = b.getAttribute("data-set");
+      show(l, true);
+      history.replaceState(null, "", l === "ja" ? "#ja" : "#en");
+      window.scrollTo(0, 0);
+    });
+  });
+  window.addEventListener("hashchange", go);
+  show(fromHash() || (get() === "ja" ? "ja" : "en"), false);
+  if (location.hash.length > 3) {
+    go();
+    // Web fonts change the height of the text above the target; line it up again once they are in.
+    var again = function () { if (location.hash.length > 3 && window.scrollY > 0) { go(); } };
+    window.addEventListener("load", again);
+    if (document.fonts && document.fonts.ready) { document.fonts.ready.then(again); }
+  }
+
+  // Mark the section being read in the contents list.
+  var busy = false;
+  function mark() {
+    busy = false;
+    var root = document.querySelector("[data-lang]:not([hidden])");
+    if (!root) { return; }
+    var cur = null;
+    root.querySelectorAll("h2[id], h3[id]").forEach(function (h) { if (h.getBoundingClientRect().top < window.innerHeight * 0.3) { cur = h; } });
+    root.querySelectorAll(".toc a").forEach(function (a) {
+      if (cur && a.getAttribute("href") === "#" + cur.id) { a.setAttribute("aria-current", "true"); } else { a.removeAttribute("aria-current"); }
+    });
+    var on = root.querySelector(".toc-rail a[aria-current]"), rail = root.querySelector(".toc-rail");
+    if (on && rail && rail.scrollHeight > rail.clientHeight) {
+      var r = on.getBoundingClientRect(), q = rail.getBoundingClientRect();
+      if (r.top < q.top + 40 || r.bottom > q.bottom - 40) { rail.scrollTop += r.top - q.top - rail.clientHeight / 2; }
+    }
+  }
+  function later() { if (!busy) { busy = true; requestAnimationFrame(mark); } }
+  window.addEventListener("scroll", later, { passive: true });
+  window.addEventListener("resize", later);
+  document.querySelectorAll("[data-set]").forEach(function (b) { b.addEventListener("click", later); });
+  window.addEventListener("hashchange", later);
+  mark();
+})();
+</script>
+</body>
+</html>

@@ -4,6 +4,8 @@
 
 著者: くじら(@balaena01)、Claude(Anthropic)と共同
 
+ページ版: https://balaena01.github.io/fish-steering/paper/#ja
+
 ---
 
 ## 要旨

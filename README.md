@@ -8,7 +8,7 @@ Part 3: https://balaena01.github.io/fish-steering/part3/ (Japanese: https://bala
 
 How CHiPS and FiSH work (explainer page): https://balaena01.github.io/fish-steering/how/ (Japanese: https://balaena01.github.io/fish-steering/how/#ja)
 
-Paper-style write-up of FiSH and FiSH+ (version 0.2, five figures): [Japanese (original)](paper/README.md), [English translation](paper/README.en.md). Sections 2 to 4 summarize the three articles and place FiSH among prior work; section 5 describes FiSH+ (a scene gate and a ridge-solved low-rank map written as one set of units). Scripts and results for sections 5.3 to 5.8 are in [`part4/`](part4/README.md); those of section 5.9 are not published. FiSH+ is implemented in gguf-neuron-explorer as `gne nw map`.
+Paper-style write-up of FiSH and FiSH+ (version 0.2, five figures): https://balaena01.github.io/fish-steering/paper/ (Japanese: https://balaena01.github.io/fish-steering/paper/#ja). Sources: [Japanese (original)](paper/README.md), [English translation](paper/README.en.md). Sections 2 to 4 summarize the three articles and place FiSH among prior work; section 5 describes FiSH+ (a scene gate and a ridge-solved low-rank map written as one set of units). Scripts and results for sections 5.3 to 5.8 are in [`part4/`](part4/README.md); those of section 5.9 are not published. FiSH+ is implemented in gguf-neuron-explorer as `gne nw map`.
 
 FiSH takes a few rarely used MLP neurons, replaces their weights with values computed from data, and turns each pair of them into a switch: while the model is responding in one kind of scene, the pair adds a vector for a tone to the residual stream, and otherwise it adds nothing. There is no training and no system prompt. The result is a LoRA for stock llama.cpp.
 

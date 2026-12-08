@@ -4,6 +4,8 @@ Version 0.2 (2026-12-08). This is an English translation of [README.md](README.m
 
 Author: Kujira (@balaena01), with Claude (Anthropic)
 
+Page version: https://balaena01.github.io/fish-steering/paper/
+
 ---
 
 ## Abstract
