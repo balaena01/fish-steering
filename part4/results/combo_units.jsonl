@@ -1,0 +1,4 @@
+{"kind": "gate", "no_intercept": true, "constant_key_mean": 0.998, "constant_key_std": 0.021, "decisive_gate_median": 1.022, "decisive_gate_above_0.9": 0.99, "decisive_gate_below_0.5": 0.0, "background_gate_mean": 0.0038, "background_gate_above_0.1": 0.0138, "background_gate_above_0.5": 0.0078, "background_questions_above_0.5": [["Write one line a chatbot named Pico might say to greet a user.", 1.03]]}
+{"kind": "units_predicted", "rank": 128, "units": 256, "decisive_cos": 0.822, "background_size_mean": 0.0038, "background_size_p99": 0.107}
+{"kind": "units_predicted", "rank": 256, "units": 512, "decisive_cos": 0.87, "background_size_mean": 0.0041, "background_size_p99": 0.112}
+{"kind": "saved"}

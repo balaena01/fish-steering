@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 356" width="760" height="356" role="img" aria-label="Figure 4. Cosine by rank, and the effect of the gate" font-family="'Hiragino Sans','Noto Sans CJK JP','Noto Sans JP','Yu Gothic','Meiryo','IPAPGothic',system-ui,sans-serif">
+<title>Figure 4. Cosine by rank, and the effect of the gate</title><rect width="760" height="356" rx="8" fill="#ffffff"/>
+<text x="24.0" y="30.0" font-size="15" fill="#191919" text-anchor="start" font-weight="600">Figure 4. Expected fit before writing to the weights (Section 5.6; held-out questions)</text>
+<text x="24.0" y="64.0" font-size="13" fill="#191919" text-anchor="start" font-weight="600">Direction agreement (cos of written vector and taught value)</text>
+<line x1="64.0" y1="270.0" x2="400.0" y2="270.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="58.0" y="274.0" font-size="11" fill="#666666" text-anchor="end" font-weight="400">0</text>
+<line x1="64.0" y1="185.0" x2="400.0" y2="185.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="58.0" y="189.0" font-size="11" fill="#666666" text-anchor="end" font-weight="400">0.5</text>
+<line x1="64.0" y1="100.0" x2="400.0" y2="100.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="58.0" y="104.0" font-size="11" fill="#666666" text-anchor="end" font-weight="400">1</text>
+<path d="M94.0,270.0 v-109.9 a4,4 0 0 1 4,-4 h14.0 a4,4 0 0 1 4,4 v109.9 z" fill="#008a17"/>
+<text x="105.0" y="149.1" font-size="12" fill="#191919" text-anchor="middle" font-weight="600">0.67</text>
+<text x="105.0" y="288.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">32</text>
+<path d="M174.0,270.0 v-137.1 a4,4 0 0 1 4,-4 h14.0 a4,4 0 0 1 4,4 v137.1 z" fill="#008a17"/>
+<text x="185.0" y="121.9" font-size="12" fill="#191919" text-anchor="middle" font-weight="600">0.83</text>
+<text x="185.0" y="288.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">128</text>
+<path d="M254.0,270.0 v-143.9 a4,4 0 0 1 4,-4 h14.0 a4,4 0 0 1 4,4 v143.9 z" fill="#008a17"/>
+<text x="265.0" y="115.1" font-size="12" fill="#191919" text-anchor="middle" font-weight="600">0.87</text>
+<text x="265.0" y="288.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">256</text>
+<path d="M334.0,270.0 v-149.0 a4,4 0 0 1 4,-4 h14.0 a4,4 0 0 1 4,4 v149.0 z" fill="#008a17"/>
+<text x="345.0" y="110.0" font-size="12" fill="#191919" text-anchor="middle" font-weight="600">0.90</text>
+<text x="345.0" y="288.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">full</text>
+<line x1="64.0" y1="270.0" x2="400.0" y2="270.0" stroke="#666666" stroke-width="1"/>
+<text x="225.0" y="310.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">rank (number of components)</text>
+<text x="460.0" y="64.0" font-size="13" fill="#191919" text-anchor="start" font-weight="600">Size left at positions of unrelated questions</text>
+<text x="460.0" y="82.0" font-size="11.5" fill="#666666" text-anchor="start" font-weight="400">(written vector = 1)</text>
+<line x1="494.0" y1="270.0" x2="720.0" y2="270.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="488.0" y="274.0" font-size="11" fill="#666666" text-anchor="end" font-weight="400">0</text>
+<line x1="494.0" y1="202.0" x2="720.0" y2="202.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="488.0" y="206.0" font-size="11" fill="#666666" text-anchor="end" font-weight="400">0.2</text>
+<line x1="494.0" y1="134.0" x2="720.0" y2="134.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="488.0" y="138.0" font-size="11" fill="#666666" text-anchor="end" font-weight="400">0.4</text>
+<path d="M540.0,270.0 v-121.8 a4,4 0 0 1 4,-4 h14.0 a4,4 0 0 1 4,4 v121.8 z" fill="#9c9c9c"/>
+<text x="551.0" y="137.2" font-size="12" fill="#191919" text-anchor="middle" font-weight="600">0.37</text>
+<text x="551.0" y="288.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">no gate</text>
+<path d="M640.0,270.0 v-0.0 a1.5,1.5 0 0 1 1.5,-1.5 h19.0 a1.5,1.5 0 0 1 1.5,1.5 v0.0 z" fill="#008a17"/>
+<text x="651.0" y="262.0" font-size="12" fill="#191919" text-anchor="middle" font-weight="600">0.003</text>
+<text x="651.0" y="288.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">with gate</text>
+<line x1="494.0" y1="270.0" x2="720.0" y2="270.0" stroke="#666666" stroke-width="1"/>
+<text x="24.0" y="342.0" font-size="11" fill="#666666" text-anchor="start" font-weight="400">Measured after writing as a LoRA, at rank 256: cosine 0.87, size ratio 1.03.</text>
+</svg>

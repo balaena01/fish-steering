@@ -1,9 +1,50 @@
-"""Figures for the FiSH / FiSH+ write-up. Plain SVG, no dependencies. Usage: python make_figs.py OUT_DIR
+"""Figures for the FiSH / FiSH+ write-up. Plain SVG, no dependencies. Usage: python make_figs.py OUT_DIR [en]
 Every number is copied from the tables of the write-up (sections 4.1, 5.2, 5.6, 5.7); the gate curve is the formula of 5.6."""
 import math, sys
 from pathlib import Path
 
 OUT = Path(sys.argv[1])
+EN = len(sys.argv) > 2 and sys.argv[2] == "en"
+TR = {
+    "図 1 口調の課題: 狙った口調で答えた応答の数と、関係ない入力への影響": "Figure 1. Tone task: replies in the target tone, and the effect on unrelated inputs",
+    "図 1　口調の課題(4.1 節)": "Figure 1. The tone task (Section 4.1)",
+    "何もしない": "no change", "指示を入れる": "instruction", "ラベルを入れ替えた鍵": "key with shuffled labels", "入れ替えた鍵": "shuffled key",
+    "Qwen3.5-4B: 狙った口調の応答(100 問中)": "Qwen3.5-4B: replies in the target tone (of 100)",
+    "Swift-1.5-Qwen3.8-27B: 狙った口調の応答(100 問中)": "Swift-1.5-Qwen3.8-27B: replies in the target tone (of 100)",
+    "同じ 27B: 関係ない入力で、出だしが何もしないときと同じ応答(80 問中)": "Same 27B: unrelated inputs whose reply starts as with no change (of 80)",
+    "78〜87": "78–87",
+    "「指示を入れる」の 4B は 2 回の評価の幅(濃い部分が小さいほうの値)。数は 4.1 節の表と同じ。": "For the 4B model, 'instruction' is the range over two evaluations (the solid part is the lower value). Numbers as in the table of Section 4.1.",
+    "図 2 名前のトークン Q の順位(層ごと)": "Figure 2. Rank of the name token Q by layer",
+    "図 2　名前の最初のトークン「Q」は、層 57〜59 で出てくる(5.2 節)": "Figure 2. The first name token 'Q' appears at layers 57–59 (Section 5.2)",
+    "名前を書く直前の位置の内部の値を、層ごとに出力の語彙に通して読んだときの、「Q」の順位(上ほど出やすい。縦は対数)": "Rank of 'Q' when the hidden state just before the name is read through the output vocabulary, per layer (higher = more likely; log scale)",
+    "層": "layer", "層 40〜48: 2,000〜16,000 位": "layers 40–48: rank 2,000–16,000", "層 52〜56: 140〜500 位": "layers 52–56: rank 140–500",
+    "層 57: 13 位": "layer 57: rank 13", "層 58: 3 位": "layer 58: rank 3", "層 59〜62: 1 位": "layers 59–62: rank 1",
+    "帯は、表にある順位の範囲(層ごとの値は、表に無い)。層 49〜51 は、表に無い。": "Bands show the range of ranks given in the table (per-layer values are not in the table). Layers 49–51 are not in the table.",
+    "図 3 FiSH+ のユニットの組み方と、ゲートの開き方": "Figure 3. How a FiSH+ unit is put together, and how the gate opens",
+    "図 3　FiSH+ のユニット(5.6 節)": "Figure 3. The FiSH+ unit (Section 5.6)",
+    "MLP の入力": "MLP input", "場面のゲート(全成分で共通)": "scene gate (shared by all)", "s = w_s·x、o = w_o·x": "s = w_s·x, o = w_o·x",
+    "s が a·o 〜 b·o で 0 → 1": "0 → 1 as s goes a·o … b·o", "成分 i の入力の行": "input row of component i", "a_i·x(i = 1 … r)": "a_i·x (i = 1 … r)",
+    "成分 1 本 = ニューロン 2 個、r 本で 2r 個": "1 component = 2 neurons; r → 2r", "× b_i を": "× b_i, to", "残差に足す": "the residual",
+    "ゲートの開き(o = 1 のとき)": "Gate opening (with o = 1)", "場面の鍵の出力 s": "scene key output s",
+    "右の曲線は 5.6 節の式 [silu(S(s − a·o)) − silu(S(s − b·o))] ÷ (S(b − a)) を、a = 0.4、b = 0.8、S = 16、o = 1 で計算したもの(測定値ではない)。": "Curve: [silu(S(s − a·o)) − silu(S(s − b·o))] / (S(b − a)) with a = 0.4, b = 0.8, S = 16, o = 1 (computed, not measured).",
+    "図 4 ランクごとの向きの一致と、ゲートの効き": "Figure 4. Cosine by rank, and the effect of the gate",
+    "図 4　重みに書く前の見込み(5.6 節。手本に使わなかった質問)": "Figure 4. Expected fit before writing to the weights (Section 5.6; held-out questions)",
+    "向きの一致(書くベクトルと、教える値の cos)": "Direction agreement (cos of written vector and taught value)", "切らない": "full", "ランク(成分の本数)": "rank (number of components)",
+    "関係ない質問の位置に残る大きさ": "Size left at positions of unrelated questions", "(足すベクトルを 1 として)": "(written vector = 1)",
+    "ゲートなし": "no gate", "ゲートあり": "with gate",
+    "LoRA として書いたあとの実測は、ランク 256 で、向きの一致 0.87、大きさの倍率 1.03。": "Measured after writing as a LoRA, at rank 256: cosine 0.87, size ratio 1.03.",
+    "図 5 名乗りの課題の結果: 3 つの手法の比較": "Figure 5. Results of the self-introduction task: three methods",
+    "図 5　名乗りの課題の結果(5.7 節。指示なし、手本に使っていない質問)": "Figure 5. Self-introduction task (Section 5.7; no instruction, held-out questions)",
+    "リッジ回帰の書き込み(5.4)": "ridge-regression write (5.4)", "FiSH そのまま(5.5)": "FiSH as is (5.5)", "FiSH+(5.6、ランク 256)": "FiSH+ (5.6, rank 256)",
+    "英語": "English", "日本語": "Japanese", "聞き方も中身も違う": "Different wording", "考えあり": "With thinking", "関係ない質問": "Unrelated",
+    "Tensai と答えた": "answered Tensai", "出だしが元と同じ": "same start as before",
+    "棒の高さは、その組の質問の数に対する割合。棒の上の数は、問の数。左の 4 組は高いほど良く、右の 1 組は、元の応答を変えていない数。": "Height = share of the group; number = count. Left four groups: higher is better. Right group: replies left unchanged.",
+}
+def T(s):
+    if not EN:
+        return s
+    s = str(s)
+    return TR.get(s, s.replace(" 位", "").replace("位", ""))
 INK, INK2, GRID, SURF = "#191919", "#666666", "#e6e6e6", "#ffffff"
 NONE, INSTR, FISH, SWAP, RIDGE, PLUS = "#9c9c9c", "#f47230", "#257de0", "#00b894", "#ee7fac", "#008a17"
 FONT = "'Hiragino Sans','Noto Sans CJK JP','Noto Sans JP','Yu Gothic','Meiryo','IPAPGothic',system-ui,sans-serif"
@@ -12,11 +53,13 @@ FONT = "'Hiragino Sans','Noto Sans CJK JP','Noto Sans JP','Yu Gothic','Meiryo','
 class Svg:
     def __init__(self, w, h, title):
         self.w, self.h, self.b = w, h, []
+        title = T(title)
         self.b.append(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" role="img" '
                       f'aria-label="{title}" font-family="{FONT}">')
         self.b.append(f'<title>{title}</title><rect width="{w}" height="{h}" rx="8" fill="{SURF}"/>')
 
     def text(self, x, y, s, size=13, fill=INK, anchor="start", weight="400"):
+        s = T(s)
         self.b.append(f'<text x="{x:.1f}" y="{y:.1f}" font-size="{size}" fill="{fill}" text-anchor="{anchor}" font-weight="{weight}">{s}</text>')
 
     def line(self, x1, y1, x2, y2, stroke=GRID, w=1, dash=None):
@@ -42,6 +85,7 @@ class Svg:
         self.b.append(s)
 
     def save(self, name):
+        name = name.replace(".svg", ".en.svg") if EN else name
         (OUT / name).write_text("\n".join(self.b) + "\n</svg>\n", encoding="utf-8")
 
 
@@ -49,7 +93,7 @@ def legend(s, x, y, items):
     for label, color in items:
         s.raw(f'<rect x="{x}" y="{y - 10}" width="12" height="12" rx="3" fill="{color}"/>')
         s.text(x + 18, y, label, 12, INK2)
-        x += 30 + 12.5 * len(label)
+        x += 30 + (6.6 if EN else 12.5) * len(T(label))
 
 
 # --- fig 1: tone (4.1) -------------------------------------------------------------------------------------------
@@ -99,7 +143,7 @@ def fig_lens():
     Y = lambda r: y0 + (y1 - y0) * math.log10(r) / math.log10(30000)
     for r in (1, 10, 100, 1000, 10000):
         s.line(x0, Y(r), x1, Y(r))
-        s.text(x0 - 8, Y(r) + 4, f"{r:,} 位", 11, INK2, "end")
+        s.text(x0 - 8, Y(r) + 4, f"rank {r:,}" if EN else f"{r:,} 位", 11, INK2, "end")
     for L in range(40, 63, 2):
         s.text(X(L), y1 + 18, str(L), 11, INK2, "middle")
     s.text((x0 + x1) / 2, y1 + 38, "層", 12, INK2, "middle")
@@ -112,7 +156,7 @@ def fig_lens():
         s.raw(f'<circle cx="{X(L):.1f}" cy="{Y(r):.1f}" r="4.5" fill="{FISH}" stroke="{SURF}" stroke-width="2"/>')
     s.text(X(57) - 10, Y(13) + 4, "層 57: 13 位", 12, INK, "end")
     s.text(X(58) - 10, Y(3) + 5, "層 58: 3 位", 12, INK, "end")
-    s.text(X(60.5), Y(1) + 22, "層 59〜62: 1 位", 12, INK, "middle")
+    s.text(X(59) + 8, Y(1) + 24, "層 59〜62: 1 位", 12, INK)
     s.text(24, 370, "帯は、表にある順位の範囲(層ごとの値は、表に無い)。層 49〜51 は、表に無い。", 11, INK2)
     s.save("fig2_lens.svg")
 
@@ -214,7 +258,7 @@ def fig_results():
             s.vbar(x, y0, 22, h * v / n, color)
             s.text(x + 11, y0 - h * v / n - 7, str(v), 12, INK, "middle", "600")
         s.line(gx, y0, gx + 112, y0, INK2)
-        s.text(gx + 56, y0 + 20, f"{name}({n} 問)", 12, INK, "middle")
+        s.text(gx + 56, y0 + 20, f"{T(name)} ({n})" if EN else f"{name}({n} 問)", 12, INK, "middle")
         s.text(gx + 56, y0 + 37, what, 11, INK2, "middle")
     s.text(24, 358, "棒の高さは、その組の質問の数に対する割合。棒の上の数は、問の数。左の 4 組は高いほど良く、右の 1 組は、元の応答を変えていない数。", 11, INK2)
     s.save("fig5_results.svg")
